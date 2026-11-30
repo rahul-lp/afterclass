@@ -84,6 +84,7 @@ def existing_learner(db: Session, request: Request | WebSocket) -> str | None:
 def learning_routes(
     workshops: WorkshopRepository, sessions: sessionmaker[Session],
     answerer: Callable[[Workshop, str, list[dict]], Awaitable[dict]] | None = None,
+    *, secure_session_cookie: bool = False,
 ) -> APIRouter:
     router = APIRouter(prefix="/api/v1/learning", tags=["learning"])
 
@@ -111,7 +112,7 @@ def learning_routes(
                 learner_for_token(db, digest(token))
                 response.set_cookie(
                     COOKIE, token, max_age=60 * 60 * 24 * 365, httponly=True, samesite="lax",
-                    secure=request.url.scheme == "https",
+                    secure=secure_session_cookie or request.url.scheme == "https",
                 )
 
     @router.get("/workshops/{workshop_id}")

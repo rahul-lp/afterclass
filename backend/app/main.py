@@ -59,7 +59,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except ProviderFailure as error:
             raise HTTPException(503, detail="The workshop coach is temporarily unavailable. Try again.") from error
 
-    api.include_router(learning_routes(workshops, sessions, workshop_answer if recall_ai else None))
+    api.include_router(learning_routes(workshops, sessions, workshop_answer if recall_ai else None,
+                                       secure_session_cookie=settings.secure_session_cookie))
     api.include_router(voice_routes(workshops, sessions, voice, diagrams, ai))
 
     @api.get("/healthz", include_in_schema=False)
