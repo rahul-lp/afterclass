@@ -1,0 +1,61 @@
+/archived_prototype/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+.aws/
+credentials.json
+service-account*.json
+
+# Frontend dependencies and build output
+node_modules/
+.next/
+out/
+dist/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Python dependencies and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+
+# Local data and logs
+*.sqlite
+*.sqlite3
+*.db
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+*.db-wal
+*.db-shm
+*.log
+*.har
+*.sqlite-journal
+*.sqlite3-journal
+*.db-journal
+/diagnostics/
+/recordings/
+/learner-data/
+/data/local/
+/data/exports/
+voice-lab-timings.jsonl
+prompt-trace*.jsonl
+learner-export*.json
+
+# Editor and OS files
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,16 @@
+**
+!backend/
+!backend/Dockerfile
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/alembic.ini
+!backend/app/
+!backend/app/**
+!backend/migrations/
+!backend/migrations/**
+!data/
+!data/seed/
+!data/seed/workshops/
+!data/seed/workshops/*.json
+**/__pycache__/
+**/.env*

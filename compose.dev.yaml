@@ -1,0 +1,10 @@
+services:
+  frontend:
+    environment:
+      AFTERCLASS_DEVICE_PREVIEW: "1"
+  backend:
+    environment:
+      APP_ENV: development
+      VOICE_INSPECT: "1"
+    volumes:
+      - ./backend/app/prompts:/app/app/prompts:ro

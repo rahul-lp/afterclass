@@ -1,0 +1,48 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DATABASE_URL: "${DATABASE_URL:-sqlite:////var/lib/afterclass/afterclass.sqlite3}"
+      WORKSHOP_SEED_DIR: /seed/workshops
+      VOICE_PIPELINE: "${VOICE_PIPELINE:-off}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      SARVAM_API_KEY: "${SARVAM_API_KEY:-}"
+      REASONING_MODEL: "${REASONING_MODEL:-gpt-6-luna}"
+      VISUAL_MODEL: "${VISUAL_MODEL:-}"
+      OPENAI_REALTIME_MODEL: "${OPENAI_REALTIME_MODEL:-gpt-live-1.1}"
+      OPENAI_REALTIME_VOICE: "${OPENAI_REALTIME_VOICE:-}"
+      SARVAM_STT_MODEL: "${SARVAM_STT_MODEL:-saaras:v4}"
+      SARVAM_TTS_MODEL: "${SARVAM_TTS_MODEL:-bulbul:v4-flash}"
+      SARVAM_TTS_VOICE: "${SARVAM_TTS_VOICE:-simran_enhi_customer}"
+      APP_ENV: "${APP_ENV:-production}"
+      VOICE_INSPECT: "${VOICE_INSPECT:-0}"
+      VOICE_PRACTICE_SOURCE_LIMIT: "${VOICE_PRACTICE_SOURCE_LIMIT:-60}"
+    volumes:
+      - workshop-data:/var/lib/afterclass
+      - ./data/seed/workshops:/seed/workshops:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  frontend:
+    build: ./frontend
+    environment:
+      BACKEND_URL: http://backend:8000
+      AFTERCLASS_DEVICE_PREVIEW: "${AFTERCLASS_DEVICE_PREVIEW:-1}"
+      NEXT_TELEMETRY_DISABLED: "1"
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+volumes:
+  workshop-data:

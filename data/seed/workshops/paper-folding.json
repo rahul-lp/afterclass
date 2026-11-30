@@ -1,0 +1,529 @@
+{
+  "schema_version": 1,
+  "id": "paper-folding",
+  "title": "Origami foundations: precision folds and a paper swan",
+  "description": "Paper artist Maya Sen led this workshop on 14 November 2026. The group began by checking a 15 cm square of kami paper, turning it like a diamond, and making a diagonal valley fold. After opening the sheet, they used that centre crease as a guide and folded the two lower edges inward to make a kite base. Maya asked everyone to align the tips and check for overlap before pressing. She showed how to lift and realign a drifting flap and explained when a small, even gap was fine.\n\nThe group then turned the kite over, narrowed it with another pair of folds, brought the long point up for the neck, and folded a small tip down for the head. They folded the body in half, lifted the neck like a hinge, and opened the bottom just enough for both sides to touch the table. The closing Q&A covered old creases, bulky paper, slipping necks, and swans that lean. Maya asked each learner to pick one detail to improve on the next fold, such as holding the endpoints steady or opening the base a little less.",
+  "craft": "Paper craft",
+  "instructor_name": "Maya Sen",
+  "illustrative": true,
+  "objectives": [
+    "Choose suitable square paper and orient it consistently.",
+    "Create accurate diagonal and valley folds without premature creasing.",
+    "Fold a symmetrical kite base and use it to construct a simple swan.",
+    "Recognise and correct alignment errors before locking in creases.",
+    "Explain why symmetry matters and adapt technique to different paper thicknesses."
+  ],
+  "sources": [
+    {
+      "id": "kite-base-demo",
+      "title": "Maya’s folding notes and kite-base demonstration",
+      "kind": "illustrative",
+      "attribution": "Maya Sen",
+      "resource_url": null
+    },
+    {
+      "id": "swan-demo",
+      "title": "Maya’s standing-swan demonstration",
+      "kind": "illustrative",
+      "attribution": "Maya Sen"
+    },
+    {
+      "id": "origami-qa",
+      "title": "Learner questions and Maya’s answers",
+      "kind": "illustrative",
+      "attribution": "Maya Sen"
+    }
+  ],
+  "knowledge": [
+    {
+      "id": "centre-crease",
+      "source_id": "kite-base-demo",
+      "kind": "instruction",
+      "text": "Maya: “Put the square in front of you like a diamond. Bring one side over to make a diagonal valley fold, then open it again. That line is our centre crease. We’ll use it to check both sides of the kite, so take a moment to match the tips before pressing.”",
+      "techniques": [
+        "diagonal crease",
+        "valley fold"
+      ],
+      "locator": "Workshop · Centre crease"
+    },
+    {
+      "id": "meet-centre",
+      "source_id": "kite-base-demo",
+      "kind": "checkpoint",
+      "text": "Learner: “What’s the name of the fold where both edges come into the middle?” Maya: “The shape we’re making is the kite base. Bring each lower edge to the centre crease with a valley fold. Let the edges meet without overlapping. If one slips past the centre, lift it and line it up before pressing.”",
+      "techniques": [
+        "kite base",
+        "edge alignment",
+        "edges into the middle",
+        "both sides to the middle",
+        "kite fold"
+      ],
+      "locator": "Workshop · Meet centre"
+    },
+    {
+      "id": "why-align",
+      "source_id": "kite-base-demo",
+      "kind": "explanation",
+      "text": "Both lower edges fold to the same centre line, creating symmetry. A small mismatch near the base becomes more noticeable when the narrow neck is folded later.",
+      "techniques": [
+        "kite base",
+        "edge alignment"
+      ],
+      "locator": "Workshop · Why align"
+    },
+    {
+      "id": "paper-choice",
+      "source_id": "kite-base-demo",
+      "kind": "recommendation",
+      "text": "Maya: “For today I’m using a 15 cm square of kami paper. It’s thin and the coloured side helps you see which layer moved. A neatly cut square of light paper works too. Save card stock for another project. It gets bulky where the swan’s neck folds back over the body.”",
+      "techniques": [
+        "paper selection"
+      ],
+      "locator": "Workshop · Paper choice"
+    },
+    {
+      "id": "square-check",
+      "source_id": "kite-base-demo",
+      "kind": "checkpoint",
+      "text": "Before folding, check that opposite edges line up when the sheet is folded lightly in half. A rectangular or uneven sheet makes later symmetry harder to achieve.",
+      "techniques": [
+        "paper selection",
+        "edge alignment"
+      ],
+      "locator": "Workshop · Square check"
+    },
+    {
+      "id": "valley-fold",
+      "source_id": "kite-base-demo",
+      "kind": "explanation",
+      "text": "A valley fold brings the paper surfaces toward one another, forming a V-shaped valley when viewed from the side. A mountain fold bends in the opposite direction. The same crease can appear as either when the sheet is turned over.",
+      "techniques": [
+        "valley fold",
+        "mountain fold"
+      ],
+      "locator": "Workshop · Valley fold"
+    },
+    {
+      "id": "crease-method",
+      "source_id": "kite-base-demo",
+      "kind": "instruction",
+      "text": "Maya: “I make a light crease first. Hold both endpoints in place, press lightly near the middle, and check that the corners still match. Then run a fingertip along the crease. If you start by dragging hard from one corner, the other corner tends to walk away.”",
+      "techniques": [
+        "crease control",
+        "edge alignment"
+      ],
+      "locator": "Workshop · Crease method"
+    },
+    {
+      "id": "crease-analogy",
+      "source_id": "kite-base-demo",
+      "kind": "analogy",
+      "text": "Treat the centre crease like the spine of a book: close the pages so the corners match before pressing the spine. The crease is your guide, not a line to cross.",
+      "techniques": [
+        "crease control",
+        "edge alignment"
+      ],
+      "locator": "Workshop · Crease analogy"
+    },
+    {
+      "id": "kite-check",
+      "source_id": "kite-base-demo",
+      "kind": "checkpoint",
+      "text": "The finished kite has a broad upper end and a long lower point. Its left and right folded edges meet along the centre crease and the bottom point is centred.",
+      "techniques": [
+        "kite base",
+        "symmetry"
+      ],
+      "locator": "Workshop · Kite check"
+    },
+    {
+      "id": "swan-narrow",
+      "source_id": "swan-demo",
+      "kind": "instruction",
+      "text": "Maya: “The kite base is our starting shape. Point the narrow end towards you and bring the lower edges towards the centre again. I’m narrowing the neck here. If the corners drift, hold the tip steady while you line up the other end, then press.”",
+      "techniques": [
+        "swan base",
+        "edge alignment"
+      ],
+      "locator": "Workshop · Swan narrow"
+    },
+    {
+      "id": "swan-neck",
+      "source_id": "swan-demo",
+      "kind": "instruction",
+      "text": "With the narrow point still toward you, bring that bottom point up to the broad top point, folding across the model. The long narrow section will form the neck.",
+      "techniques": [
+        "neck fold",
+        "valley fold"
+      ],
+      "locator": "Workshop · Swan neck"
+    },
+    {
+      "id": "swan-head",
+      "source_id": "swan-demo",
+      "kind": "instruction",
+      "text": "Fold a small portion of the upward-pointing narrow tip back downward to form the head and beak. Start with roughly one fifth of the visible narrow section; adjust the proportion to taste.",
+      "techniques": [
+        "head fold",
+        "proportion"
+      ],
+      "locator": "Workshop · Swan head"
+    },
+    {
+      "id": "swan-body",
+      "source_id": "swan-demo",
+      "kind": "instruction",
+      "text": "Fold the entire model in half along its original vertical centre crease so the folded neck and head remain on the outside. Match the body edges and keep the head accessible.",
+      "techniques": [
+        "body fold",
+        "mountain fold"
+      ],
+      "locator": "Workshop · Swan body"
+    },
+    {
+      "id": "swan-raise",
+      "source_id": "swan-demo",
+      "kind": "instruction",
+      "text": "Maya: “Hold the two sides of the body near the base of the neck and swing the neck up a little at a time. Think of it as a hinge. If the body opens while the neck moves, close the body gently with your fingers and try a smaller adjustment.”",
+      "techniques": [
+        "neck positioning",
+        "crease control"
+      ],
+      "locator": "Workshop · Swan raise"
+    },
+    {
+      "id": "swan-stand",
+      "source_id": "swan-demo",
+      "kind": "checkpoint",
+      "text": "The model should have a compact body, raised neck and visible beak. Open the lower body layers slightly to form a stable base without flattening the centre fold.",
+      "techniques": [
+        "balance",
+        "swan base"
+      ],
+      "locator": "Workshop · Swan stand"
+    },
+    {
+      "id": "neck-analogy",
+      "source_id": "swan-demo",
+      "kind": "analogy",
+      "text": "Think of the neck base as a hinge: move the long folded section into position first, then secure the hinge with a gentle pinch.",
+      "techniques": [
+        "neck positioning"
+      ],
+      "locator": "Workshop · Neck analogy"
+    },
+    {
+      "id": "uneven-corners",
+      "source_id": "origami-qa",
+      "kind": "recommendation",
+      "text": "If the corners do not match before you crease, reopen the fold slightly, line up the two endpoints and hold them while pressing. Do not stretch the paper or compensate by folding across the centre line.",
+      "techniques": [
+        "edge alignment",
+        "crease control",
+        "corners are off",
+        "edges don’t line up",
+        "corners slipping"
+      ],
+      "locator": "Workshop · Uneven corners"
+    },
+    {
+      "id": "wrong-crease",
+      "source_id": "origami-qa",
+      "kind": "recommendation",
+      "text": "Learner: “I pressed the wrong line. Can I rub it out?” Maya: “Open the fold and check the square again. Make the intended fold gently. A light old crease can stay. If the old crease keeps taking over every time you close the model, try a fresh sheet so you can practise the movement cleanly.”",
+      "techniques": [
+        "error recovery",
+        "crease control"
+      ],
+      "locator": "Workshop · Wrong crease"
+    },
+    {
+      "id": "thick-paper",
+      "source_id": "origami-qa",
+      "kind": "recommendation",
+      "text": "If several layers resist folding, use gentle incremental pressure and a larger or thinner square next time. Avoid forcing the point with a sharp tool; this can tear the paper.",
+      "techniques": [
+        "paper selection",
+        "crease control"
+      ],
+      "locator": "Workshop · Thick paper"
+    },
+    {
+      "id": "edge-gap",
+      "source_id": "origami-qa",
+      "kind": "recommendation",
+      "text": "Learner: “There’s a little gap down the middle. Should I start over?” Maya: “If it’s small and even, carry on for this swan. If one side crosses the centre or the gap widens towards the tip, lift that side and realign it. Pulling the tip sideways after you’ve pressed usually makes a second crease.”",
+      "techniques": [
+        "edge alignment",
+        "symmetry"
+      ],
+      "locator": "Workshop · Edge gap"
+    },
+    {
+      "id": "pressure",
+      "source_id": "origami-qa",
+      "kind": "recommendation",
+      "text": "Use a fingertip or the side of a fingernail gently to sharpen an aligned crease. A smooth blunt folder is optional. More pressure does not fix poor alignment.",
+      "techniques": [
+        "crease control"
+      ],
+      "locator": "Workshop · Pressure"
+    },
+    {
+      "id": "neck-slip",
+      "source_id": "origami-qa",
+      "kind": "recommendation",
+      "text": "Learner: “The neck sinks every time I let go.” Maya: “Try a smaller angle. Hold both halves of the body together and pinch gently at the neck base once it’s where you want it. If you press the whole body flat, you can lose the little opening the swan needs to stand.”",
+      "techniques": [
+        "neck positioning",
+        "balance",
+        "neck falls down",
+        "swan neck sinks"
+      ],
+      "locator": "Workshop · Neck slip"
+    },
+    {
+      "id": "stand-wobble",
+      "source_id": "origami-qa",
+      "kind": "recommendation",
+      "text": "Learner: “Mine keeps leaning to one side.” Maya: “Set it on a flat table and look at the two bottom edges. Open the body just enough for both to touch the table. Fix the base first. Bending the head to compensate makes it harder to see where the lean starts.”",
+      "techniques": [
+        "balance",
+        "symmetry"
+      ],
+      "locator": "Workshop · Stand wobble"
+    },
+    {
+      "id": "practice-experiment",
+      "source_id": "origami-qa",
+      "kind": "recommendation",
+      "text": "On the next attempt, choose one improvement: corner alignment, crease sharpness or neck position. Predict how it will affect the model, try it, and compare the result. Once comfortable, vary the head angle or paper size intentionally.",
+      "techniques": [
+        "experimentation",
+        "symmetry"
+      ],
+      "locator": "Workshop · Practice experiment"
+    },
+    {
+      "id": "maya-introduction",
+      "source_id": "origami-qa",
+      "kind": "explanation",
+      "text": "Maya: “I’m Maya Sen. I teach paper folding and make small paper sculptures. If you’d like to look up my work after class, the name I use is Maya Folds. For today I want you to leave knowing how to recover a fold when the paper slips.”",
+      "techniques": [
+        "instructor",
+        "paper artist",
+        "follow"
+      ],
+      "locator": "Workshop · Maya introduction"
+    },
+    {
+      "id": "paper-and-tools-qa",
+      "source_id": "origami-qa",
+      "kind": "recommendation",
+      "text": "Learner: “Which paper pack did you bring? Do I need that folding tool?” Maya: “Those squares are the 15 cm Two-Tone Kami pack from Vellum Finch Paper. My bone folder is from Fold Lantern Tools, but a fingertip is enough for today. If you shop elsewhere, look for thin, accurately cut squares.”",
+      "techniques": [
+        "kami paper",
+        "paper supplier",
+        "folding tools",
+        "bone folder"
+      ],
+      "locator": "Workshop · Paper and tools qa"
+    },
+    {
+      "id": "swan-head-qa",
+      "source_id": "origami-qa",
+      "kind": "recommendation",
+      "text": "Learner: “My swan’s head looks huge. How much should I fold?” Maya: “Use only a small part of the tip. Try a light fold first and look at it from the side. If the head blends into the neck, open it and move the fold closer to the tip before making it firm.”",
+      "techniques": [
+        "swan head",
+        "beak",
+        "small fold"
+      ],
+      "locator": "Workshop · Swan head qa"
+    }
+  ],
+  "activities": [
+    {
+      "id": "fold-a-kite-base",
+      "title": "Fold a kite base",
+      "description": "Make a symmetrical base from one square sheet of paper.",
+      "materials": [
+        "One square sheet of origami paper, preferably 15 cm and 60–90 gsm"
+      ],
+      "equipment": [
+        "Clean flat work surface",
+        "Optional smooth blunt bone folder"
+      ],
+      "steps": [
+        {
+          "id": "orient-paper",
+          "title": "Check and orient the paper",
+          "instruction": "Check the sheet is square, then place it as a diamond with a corner pointing toward you.",
+          "checkpoint": "Top and bottom points lie on an imaginary vertical line.",
+          "knowledge_ids": [
+            "paper-choice",
+            "square-check",
+            "paper-and-tools-qa"
+          ]
+        },
+        {
+          "id": "crease-centre",
+          "title": "Make the centre crease",
+          "instruction": "Bring the left corner to the right corner, align, press the diagonal, then unfold.",
+          "checkpoint": "A vertical crease joins top and bottom points.",
+          "knowledge_ids": [
+            "centre-crease",
+            "crease-method",
+            "crease-analogy",
+            "uneven-corners"
+          ]
+        },
+        {
+          "id": "fold-lower-edges",
+          "title": "Bring the lower edges in",
+          "instruction": "Fold each lower sloping edge toward the centre crease, checking alignment before pressing.",
+          "checkpoint": "The edges meet without overlap and both flaps look symmetrical.",
+          "knowledge_ids": [
+            "meet-centre",
+            "why-align",
+            "edge-gap"
+          ]
+        },
+        {
+          "id": "inspect-kite",
+          "title": "Inspect the kite base",
+          "instruction": "Check both flaps, the broad upper end and the centred narrow bottom point. Correct any mismatch gently.",
+          "checkpoint": "The kite is symmetrical and lies flat.",
+          "knowledge_ids": [
+            "kite-check",
+            "wrong-crease",
+            "pressure"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fold-a-standing-swan",
+      "title": "Fold a simple standing origami swan",
+      "description": "Build on the kite base to create a standing swan with a raised neck and adjustable head. Suitable for a short guided practice session.",
+      "materials": [
+        "One square sheet of origami paper, preferably 15 cm and 60–90 gsm"
+      ],
+      "equipment": [
+        "Clean flat work surface",
+        "Optional smooth blunt bone folder"
+      ],
+      "steps": [
+        {
+          "id": "orient-paper",
+          "title": "Check and orient the paper",
+          "instruction": "Check the sheet is square, then place it as a diamond with a corner pointing toward you.",
+          "checkpoint": "Top and bottom points lie on an imaginary vertical line.",
+          "knowledge_ids": [
+            "paper-choice",
+            "square-check",
+            "paper-and-tools-qa"
+          ]
+        },
+        {
+          "id": "crease-centre",
+          "title": "Make the centre crease",
+          "instruction": "Bring the left corner to the right corner, align, press the diagonal, then unfold.",
+          "checkpoint": "A vertical crease joins top and bottom points.",
+          "knowledge_ids": [
+            "centre-crease",
+            "crease-method",
+            "crease-analogy",
+            "uneven-corners"
+          ]
+        },
+        {
+          "id": "fold-lower-edges",
+          "title": "Bring the lower edges in",
+          "instruction": "Fold each lower sloping edge toward the centre crease, checking alignment before pressing.",
+          "checkpoint": "The edges meet without overlap and both flaps look symmetrical.",
+          "knowledge_ids": [
+            "meet-centre",
+            "why-align",
+            "edge-gap"
+          ]
+        },
+        {
+          "id": "inspect-kite",
+          "title": "Inspect the kite base",
+          "instruction": "Check both flaps, the broad upper end and the centred narrow bottom point. Correct any mismatch gently.",
+          "checkpoint": "The kite is symmetrical and lies flat.",
+          "knowledge_ids": [
+            "kite-check",
+            "wrong-crease",
+            "pressure"
+          ]
+        },
+        {
+          "id": "narrow-kite",
+          "title": "Narrow the kite base",
+          "instruction": "Turn the kite over left to right, keep the narrow tip toward you, and fold both lower edges to the centre again.",
+          "checkpoint": "Both narrow flaps meet symmetrically and the long point remains centred.",
+          "knowledge_ids": [
+            "swan-narrow",
+            "meet-centre",
+            "thick-paper"
+          ]
+        },
+        {
+          "id": "fold-neck",
+          "title": "Fold the neck upward",
+          "instruction": "Bring the narrow bottom point up to the broad top point and crease across the model.",
+          "checkpoint": "The narrow section points upward and the crease is straight.",
+          "knowledge_ids": [
+            "swan-neck",
+            "crease-method"
+          ]
+        },
+        {
+          "id": "fold-head",
+          "title": "Form the head",
+          "instruction": "Fold a small part of the upward narrow tip downward to make the head.",
+          "checkpoint": "A short beak is visible; its proportion is a creative choice.",
+          "knowledge_ids": [
+            "swan-head",
+            "swan-head-qa"
+          ]
+        },
+        {
+          "id": "fold-body",
+          "title": "Fold the body in half",
+          "instruction": "Fold the model along the original vertical centre crease, with the neck and head on the outside.",
+          "checkpoint": "Body edges align and the neck remains accessible.",
+          "knowledge_ids": [
+            "swan-body",
+            "why-align",
+            "thick-paper"
+          ]
+        },
+        {
+          "id": "raise-neck",
+          "title": "Raise the neck",
+          "instruction": "Hold the body and swing the neck upwards, then gently pinch the neck base to hold its angle. Adjust the head.",
+          "checkpoint": "The neck stays raised without tearing or forcing the paper.",
+          "knowledge_ids": [
+            "swan-raise",
+            "neck-analogy",
+            "neck-slip"
+          ]
+        },
+        {
+          "id": "check-standing",
+          "title": "Balance and inspect the swan",
+          "instruction": "Open the lower body slightly, stand the swan on the surface and adjust its balance.",
+          "checkpoint": "The swan stands with a visible head and raised neck. Identify one improvement for next time.",
+          "knowledge_ids": [
+            "swan-stand",
+            "stand-wobble",
+            "practice-experiment"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,246 @@
+from dataclasses import asdict
+from datetime import UTC, datetime
+from uuid import uuid4
+
+from sqlalchemy import JSON, DateTime, ForeignKey, ForeignKeyConstraint, Integer, String, func, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Mapped, Session, mapped_column
+
+from app.db import Base
+from app.modules.identity.persistence import LearnerRow
+from .models import Conflict, Journal, PlanRevision, Practice
+from .wrap import Wrap
+
+
+class RecallRow(Base):
+    __tablename__ = "recall_exchanges"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    learner_id: Mapped[str] = mapped_column(ForeignKey("learners.id"), index=True)
+    workshop_id: Mapped[str] = mapped_column(ForeignKey("learning_programmes.id"))
+    question: Mapped[str]
+    citation: Mapped[dict | None] = mapped_column(JSON)
+    answer: Mapped[dict | None] = mapped_column(JSON)
+    parent_id: Mapped[str | None] = mapped_column(ForeignKey("recall_exchanges.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PracticeRow(Base):
+    __tablename__ = "practice_sessions"
+    __table_args__ = (ForeignKeyConstraint(
+        ("workshop_id", "activity_id"), ("practice_activities.workshop_id", "practice_activities.id")
+    ),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    learner_id: Mapped[str] = mapped_column(ForeignKey("learners.id"), index=True)
+    workshop_id: Mapped[str] = mapped_column(String(80))
+    activity_id: Mapped[str] = mapped_column(String(80))
+    title: Mapped[str]
+    steps: Mapped[list] = mapped_column(JSON)
+    context: Mapped[str]
+    focus: Mapped[str]
+    prior_journal_id: Mapped[str | None] = mapped_column(String(36))
+    status: Mapped[str] = mapped_column(String(20))
+    completed_steps: Mapped[int] = mapped_column(Integer)
+    version: Mapped[int] = mapped_column(Integer)
+    plan_revision: Mapped[int] = mapped_column(Integer, server_default="1")
+    outcome_note: Mapped[str] = mapped_column(server_default="")
+    equipment_checked: Mapped[list[str] | None] = mapped_column(JSON(none_as_null=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PlanRevisionRow(Base):
+    __tablename__ = "practice_plan_revisions"
+
+    practice_id: Mapped[str] = mapped_column(ForeignKey("practice_sessions.id"), primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer, primary_key=True)
+    steps: Mapped[list] = mapped_column(JSON)
+    completed_steps: Mapped[int] = mapped_column(Integer)
+    superseded_reason: Mapped[str]
+
+
+class ObservationRow(Base):
+    __tablename__ = "practice_observations"
+
+    turn_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    practice_id: Mapped[str] = mapped_column(ForeignKey("practice_sessions.id"), index=True)
+    step_id: Mapped[str | None] = mapped_column(String(80))
+    plan_revision: Mapped[int] = mapped_column(Integer)
+    text: Mapped[str]
+
+
+class WrapRow(Base):
+    __tablename__ = "practice_wrapups"
+
+    practice_id: Mapped[str] = mapped_column(ForeignKey("practice_sessions.id"), primary_key=True)
+    version: Mapped[int] = mapped_column(Integer)
+    data: Mapped[dict] = mapped_column(JSON)
+
+
+class JournalRow(Base):
+    __tablename__ = "journal_entries"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    practice_id: Mapped[str] = mapped_column(ForeignKey("practice_sessions.id"), unique=True)
+    reflection: Mapped[str]
+    improvement_focus: Mapped[str]
+    summary: Mapped[dict | None] = mapped_column(JSON)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+def practice_model(row: PracticeRow) -> Practice:
+    return Practice(
+        row.id, row.workshop_id, row.activity_id, row.title, row.steps, row.context,
+        row.focus, row.prior_journal_id, row.status, row.completed_steps, row.version, row.plan_revision, row.outcome_note,
+        equipment_checked=row.equipment_checked,
+    )
+
+
+def journal_model(row: JournalRow) -> Journal:
+    return Journal(row.id, row.practice_id, row.reflection, row.improvement_focus, row.summary)
+
+
+class SqlLearningRepository:
+    def __init__(self, db: Session, learner_id: str):
+        self.db = db
+        self.learner_id = learner_id
+
+    def recall_history(self, workshop_id: str) -> list[dict]:
+        rows = self.db.scalars(select(RecallRow).where(
+            RecallRow.workshop_id == workshop_id, RecallRow.learner_id == self.learner_id,
+        ).order_by(RecallRow.created_at.desc(), RecallRow.id.desc()).limit(20))
+        return [self.recall_model(row) for row in rows]
+
+    @staticmethod
+    def recall_model(row: RecallRow) -> dict:
+        return {"id": row.id, "question": row.question, "citation": row.citation,
+                "answer": row.answer, "parent_id": row.parent_id}
+
+    def recall(self, workshop_id: str, exchange_id: str) -> dict | None:
+        row = self.db.scalar(select(RecallRow).where(
+            RecallRow.id == exchange_id, RecallRow.workshop_id == workshop_id, RecallRow.learner_id == self.learner_id,
+        ))
+        return self.recall_model(row) if row else None
+
+    def save_recall(self, workshop_id: str, question: str, citation: dict | None,
+                    answer: dict | None = None, parent_id: str | None = None) -> dict:
+        row = RecallRow(id=str(uuid4()), learner_id=self.learner_id,
+                        workshop_id=workshop_id, question=question, citation=citation, answer=answer, parent_id=parent_id)
+        self.db.add(row)
+        return self.recall_model(row)
+
+    def practices(self, workshop_id: str) -> list[Practice]:
+        rows = self.db.scalars(select(PracticeRow).where(
+            PracticeRow.workshop_id == workshop_id, PracticeRow.learner_id == self.learner_id,
+        ).order_by(PracticeRow.created_at.desc(), PracticeRow.id.desc()).limit(20))
+        return [practice_model(row) for row in rows]
+
+    def practice(self, practice_id: str) -> Practice | None:
+        row = self.db.scalar(select(PracticeRow).where(
+            PracticeRow.id == practice_id, PracticeRow.learner_id == self.learner_id,
+        ))
+        return practice_model(row) if row else None
+
+    def previous_equipment(self, workshop_id: str, activity_id: str) -> list[str]:
+        return self.db.scalar(select(PracticeRow.equipment_checked).where(
+            PracticeRow.learner_id == self.learner_id, PracticeRow.workshop_id == workshop_id,
+            PracticeRow.activity_id == activity_id, PracticeRow.equipment_checked.is_not(None),
+        ).order_by(PracticeRow.created_at.desc(), PracticeRow.id.desc()).limit(1)) or []
+
+    def add_practice(self, practice: Practice) -> Practice:
+        values = asdict(practice)
+        values.pop("coaching_step_id")
+        self.db.add(PracticeRow(learner_id=self.learner_id, created_at=datetime.now(UTC), **values))
+        return practice
+
+    def change_practice(self, practice: Practice, **values) -> Practice:
+        changed = self.db.execute(update(PracticeRow).where(
+            PracticeRow.id == practice.id, PracticeRow.learner_id == self.learner_id,
+            PracticeRow.version == practice.version,
+        ).values(**values, version=practice.version + 1))
+        if changed.rowcount != 1:
+            raise Conflict("Practice changed. Reload before continuing.")
+        return self.practice(practice.id)
+
+    def revise_plan(self, practice: Practice, steps: list[dict], reason: str) -> Practice:
+        updated = self.change_practice(practice, steps=steps, plan_revision=practice.plan_revision + 1)
+        self.db.add(PlanRevisionRow(
+            practice_id=practice.id, revision=practice.plan_revision, steps=practice.steps,
+            completed_steps=practice.completed_steps, superseded_reason=reason,
+        ))
+        return updated
+
+    def plan_history(self, practice_id: str) -> list[PlanRevision]:
+        rows = self.db.scalars(select(PlanRevisionRow).join(PracticeRow).where(
+            PlanRevisionRow.practice_id == practice_id, PracticeRow.learner_id == self.learner_id,
+        ).order_by(PlanRevisionRow.revision.desc()))
+        return [PlanRevision(row.revision, row.steps, row.completed_steps, row.superseded_reason) for row in rows]
+
+    def prior_learning(self, workshop_id: str, activity_id: str) -> tuple[Journal, str] | None:
+        rows = self.db.scalars(select(JournalRow).join(PracticeRow).where(
+            PracticeRow.learner_id == self.learner_id, PracticeRow.workshop_id == workshop_id,
+            PracticeRow.activity_id == activity_id,
+        ).order_by(JournalRow.updated_at.desc(), JournalRow.id.desc()))
+        for row in rows:
+            focus = row.improvement_focus.strip() or ((row.summary or {}).get("difficulty") or "").strip()
+            if focus:
+                return journal_model(row), focus[:500]
+        return None
+
+    def journal(self, practice_id: str) -> Journal | None:
+        row = self.db.scalar(select(JournalRow).join(PracticeRow).where(
+            JournalRow.practice_id == practice_id, PracticeRow.learner_id == self.learner_id,
+        ))
+        return journal_model(row) if row else None
+
+    def observations(self, practice_id: str) -> list[dict]:
+        rows = self.db.scalars(select(ObservationRow).join(PracticeRow).where(
+            ObservationRow.practice_id == practice_id, PracticeRow.learner_id == self.learner_id,
+        ).order_by(ObservationRow.plan_revision.desc(), ObservationRow.turn_id).limit(12))
+        return [{"step_id": item.step_id, "text": item.text} for item in rows]
+
+    def wrap(self, practice_id: str) -> Wrap | None:
+        row = self.db.scalar(select(WrapRow).join(PracticeRow).where(
+            WrapRow.practice_id == practice_id, PracticeRow.learner_id == self.learner_id,
+        ))
+        return Wrap(**row.data, version=row.version) if row else None
+
+    def write_wrap(self, practice_id: str, expected: int, value: Wrap) -> None:
+        if not self.practice(practice_id):
+            raise Conflict("Practice is unavailable.")
+        data = asdict(value)
+        data.pop("version")
+        if expected == 0:
+            self.db.add(WrapRow(practice_id=practice_id, version=value.version, data=data))
+            try:
+                self.db.flush()
+            except IntegrityError as error:
+                raise Conflict("Your reflection has changed. Reload before continuing.") from error
+        else:
+            changed = self.db.execute(update(WrapRow).where(
+                WrapRow.practice_id == practice_id, WrapRow.version == expected,
+            ).values(version=value.version, data=data))
+            if changed.rowcount != 1:
+                raise Conflict("Your reflection has changed. Reload before continuing.")
+
+    def save_journal(self, practice_id: str, reflection: str, focus: str, summary: dict | None = None) -> Journal:
+        row = self.db.scalar(select(JournalRow).join(PracticeRow).where(
+            JournalRow.practice_id == practice_id, PracticeRow.learner_id == self.learner_id,
+        ))
+        if row is None:
+            row = JournalRow(id=str(uuid4()), practice_id=practice_id)
+            self.db.add(row)
+        row.reflection = reflection
+        row.improvement_focus = focus
+        row.summary = summary
+        row.updated_at = func.now()
+        return journal_model(row)
+
+
+def learner_for_token(db: Session, digest: str) -> str:
+    learner = db.scalar(select(LearnerRow.id).where(LearnerRow.token_hash == digest))
+    if learner:
+        return learner
+    learner = str(uuid4())
+    db.add(LearnerRow(id=learner, token_hash=digest))
+    return learner

@@ -1,0 +1,534 @@
+{
+  "schema_version": 1,
+  "id": "pour-over",
+  "title": "Pour-over coffee: from bloom to balanced cup",
+  "description": "Coffee educator Arun Mehta led this workshop on 21 November 2026. The group read a bag label together and chose a medium-light washed coffee from Chikmagalur, Karnataka. Arun explained how he uses the roast level, roast date, origin, processing method, and tasting notes to choose a coffee. He described the apple-like brightness he was looking for and asked learners to judge the cup as it cooled. He then demonstrated a medium-fine starting grind with a Timemore Chestnut C2, and discussed how to order coffee ground for a V60.\n\nThe group used a Hario V60, 15 g of coffee, and 250 g of brew water at approximately 93–95°C. They seated the paper in the dripper, rinsed it over the server, discarded the rinse water, added the coffee, and gently levelled the bed. They started the timer with a 45 g bloom and watched the grounds darken as gas escaped. At about 0:45 they poured in small circles to 150 g total. When the water fell close to the bed, they poured to 250 g total and let it drain.\n\nThe group tasted the brew warm and again as it cooled. Arun compared a pleasantly bright cup with a thin, sharply sour cup, a drying cup, and a balanced cup that was simply too weak. The closing Q&A covered brewing without a scale, thermometer, or grinder, and how to decide which single change to make in the next brew.",
+  "craft": "Coffee brewing",
+  "instructor_name": "Arun Mehta",
+  "illustrative": true,
+  "objectives": [
+    "Prepare a cone dripper and rinse the filter safely.",
+    "Measure a repeatable coffee-to-water ratio and control grind size.",
+    "Recognise an evenly saturated bloom and control pulse pours.",
+    "Use drawdown and taste together to diagnose a brew.",
+    "Change one variable at a time in a subsequent brew."
+  ],
+  "sources": [
+    {
+      "id": "pour-over-handout",
+      "title": "Arun’s recipe and setup notes",
+      "kind": "illustrative",
+      "attribution": "Arun Mehta"
+    },
+    {
+      "id": "pour-over-demo-notes",
+      "title": "Arun’s pour-over demonstration",
+      "kind": "illustrative",
+      "attribution": "Arun Mehta"
+    },
+    {
+      "id": "pour-over-qa",
+      "title": "Learner questions and Arun’s answers",
+      "kind": "illustrative",
+      "attribution": "Arun Mehta"
+    }
+  ],
+  "knowledge": [
+    {
+      "id": "rinse-filter",
+      "source_id": "pour-over-handout",
+      "kind": "instruction",
+      "text": "Arun: “Fold the seam if this filter has one, seat the paper, and rinse it with hot water. That gets the paper settled and warms the server. Empty the rinse water before you add the grounds. I’ve left it in by mistake, and it makes the cup weaker.”",
+      "techniques": [
+        "filter preparation"
+      ],
+      "locator": "Workshop · Rinse filter"
+    },
+    {
+      "id": "bloom-cue",
+      "source_id": "pour-over-handout",
+      "kind": "checkpoint",
+      "text": "Arun: “During the bloom, notice the smell as the water first hits the grounds. This coffee smells fruitier to me when wet. You may see bubbles rise as trapped carbon dioxide escapes. Look for an evenly dark, wet bed and check the edges for pale dry islands. The amount of bubbling varies. A quiet bloom can still be evenly wet.”",
+      "techniques": [
+        "bloom",
+        "saturation"
+      ],
+      "locator": "Workshop · Bloom cue"
+    },
+    {
+      "id": "recipe-ratio",
+      "source_id": "pour-over-handout",
+      "kind": "recommendation",
+      "text": "Arun: “For this coffee, start with 15 grams of grounds and 250 grams of water. That’s roughly 1 to 16.7. Write it down before you start. When we taste, I want us to remember what we actually brewed so we can change one thing on the next cup.”",
+      "techniques": [
+        "brew ratio"
+      ],
+      "locator": "Workshop · Recipe ratio"
+    },
+    {
+      "id": "grind-size",
+      "source_id": "pour-over-handout",
+      "kind": "recommendation",
+      "text": "Arun: “Start around medium-fine for this small V60 brew. The grounds should feel granular between your fingers, with visible particles rather than a powder. Use your grinder setting and the taste of the cup as your repeatable reference. A number from a different grinder won’t tell you what setting to use on yours.”",
+      "techniques": [
+        "grind size"
+      ],
+      "locator": "Workshop · Grind size"
+    },
+    {
+      "id": "water-temperature",
+      "source_id": "pour-over-handout",
+      "kind": "recommendation",
+      "text": "Learner: “How do I get 94 degrees without a thermometer?” Arun: “For this medium-light roast I aim for 93–95°C. Without a thermometer, bring fresh water to the boil, switch the kettle off, and wait briefly for the vigorous bubbling to settle. Use the same kettle and routine next time. The wait doesn’t guarantee an exact temperature. With a darker roast that tastes harsh, I’d try cooler water on a separate brew.”",
+      "techniques": [
+        "water temperature"
+      ],
+      "locator": "Workshop · Water temperature"
+    },
+    {
+      "id": "level-bed",
+      "source_id": "pour-over-handout",
+      "kind": "instruction",
+      "text": "Add the measured ground coffee to the rinsed filter, gently shake the dripper to level the bed, then tare the scale with the dripper and server in place.",
+      "techniques": [
+        "bed preparation"
+      ],
+      "locator": "Workshop · Level bed"
+    },
+    {
+      "id": "bloom-recipe",
+      "source_id": "pour-over-handout",
+      "kind": "instruction",
+      "text": "Arun: “Start the timer when water hits the coffee. Bring the scale to about 45 grams and wet the whole bed. Give it roughly 45 seconds before our next pour. If you see bubbles, that’s fine. What I’m looking for is evenly wet grounds with no pale dry patch.”",
+      "techniques": [
+        "bloom",
+        "timing",
+        "first splash",
+        "pre-wet the grounds",
+        "initial wetting"
+      ],
+      "locator": "Workshop · Bloom recipe"
+    },
+    {
+      "id": "first-pulse",
+      "source_id": "pour-over-handout",
+      "kind": "instruction",
+      "text": "Learner: “What do you call that little circular pour?” Arun: “The circles are the pour pattern. This is our first pulse after the bloom. Around 0:45, pour gently in small circles over the bed until the scale reads 150 grams total. Stay off the paper wall and avoid digging a hole in the middle.”",
+      "techniques": [
+        "pulse pouring",
+        "circular pour",
+        "first main pour",
+        "little circles"
+      ],
+      "locator": "Workshop · First pulse"
+    },
+    {
+      "id": "second-pulse",
+      "source_id": "pour-over-handout",
+      "kind": "instruction",
+      "text": "Arun: “Watch the water level before the second pulse. Once it has fallen close to the bed and the grounds are still wet, pour up to 250 grams total. If the dripper is still quite full, wait. The timer helps you compare brews, and the water level tells you what’s happening now.”",
+      "techniques": [
+        "pulse pouring",
+        "timing"
+      ],
+      "locator": "Workshop · Second pulse"
+    },
+    {
+      "id": "drawdown",
+      "source_id": "pour-over-handout",
+      "kind": "checkpoint",
+      "text": "Arun: “Drawdown is the last part, when the water is draining through the bed. Let it finish without squeezing the filter or shaking the dripper. Record the time so you can compare later. A few seconds either way tells me less than how the cup tastes.”",
+      "techniques": [
+        "drawdown"
+      ],
+      "locator": "Workshop · Drawdown"
+    },
+    {
+      "id": "taste-cool",
+      "source_id": "pour-over-handout",
+      "kind": "instruction",
+      "text": "Gently swirl the server to mix the brew. Taste once it has cooled to a comfortable temperature, then taste again as it cools further. Record sweetness, acidity, bitterness and mouthfeel.",
+      "techniques": [
+        "sensory evaluation"
+      ],
+      "locator": "Workshop · Taste cool"
+    },
+    {
+      "id": "hot-water-safety",
+      "source_id": "pour-over-handout",
+      "kind": "recommendation",
+      "text": "Keep kettle, dripper and server stable. Avoid touching hot surfaces or moving a full hot server unnecessarily. Never taste liquid that is too hot to sip comfortably.",
+      "techniques": [
+        "safety"
+      ],
+      "locator": "Workshop · Hot water safety"
+    },
+    {
+      "id": "why-bloom",
+      "source_id": "pour-over-demo-notes",
+      "kind": "explanation",
+      "text": "Fresh coffee releases carbon dioxide when water contacts it. The bloom helps gas escape and gives the grounds a chance to wet more evenly before the main pours. More bubbling alone does not prove better extraction.",
+      "techniques": [
+        "bloom",
+        "extraction"
+      ],
+      "locator": "Workshop · Why bloom"
+    },
+    {
+      "id": "bloom-analogy",
+      "source_id": "pour-over-demo-notes",
+      "kind": "analogy",
+      "text": "Think of wetting a dry sponge: a gentle initial wetting helps the rest of the water move through more evenly. A forceful jet can leave other areas dry.",
+      "techniques": [
+        "bloom",
+        "saturation"
+      ],
+      "locator": "Workshop · Bloom analogy"
+    },
+    {
+      "id": "pour-height",
+      "source_id": "pour-over-demo-notes",
+      "kind": "recommendation",
+      "text": "Hold the kettle spout a comfortable short distance above the slurry and maintain a smooth, thin stream. High aggressive pours can dig channels; pouring too close to the wall can bypass the grounds.",
+      "techniques": [
+        "pour control"
+      ],
+      "locator": "Workshop · Pour height"
+    },
+    {
+      "id": "pour-pattern",
+      "source_id": "pour-over-demo-notes",
+      "kind": "analogy",
+      "text": "Imagine drawing small concentric circles with a pencil over the coffee bed. Cover the grounds evenly without tracing the paper wall.",
+      "techniques": [
+        "pour control"
+      ],
+      "locator": "Workshop · Pour pattern"
+    },
+    {
+      "id": "gentle-swirl",
+      "source_id": "pour-over-demo-notes",
+      "kind": "recommendation",
+      "text": "Learner: “That light patch is still dry. Do I stir it?” Arun: “Try one small swirl during the bloom if water hasn’t reached it. Give the dripper just enough movement to wet the patch. Repeated big swirls can move fine grounds into the filter and slow the drain.”",
+      "techniques": [
+        "bloom",
+        "agitation"
+      ],
+      "locator": "Workshop · Gentle swirl"
+    },
+    {
+      "id": "why-ratio",
+      "source_id": "pour-over-demo-notes",
+      "kind": "explanation",
+      "text": "Ratio mainly controls how concentrated the drink is, while grind, temperature, contact time and agitation affect extraction. Changing ratio can also change extraction, so do not assume strength and extraction are identical.",
+      "techniques": [
+        "brew ratio",
+        "extraction"
+      ],
+      "locator": "Workshop · Why ratio"
+    },
+    {
+      "id": "scale-alternative",
+      "source_id": "pour-over-demo-notes",
+      "kind": "recommendation",
+      "text": "Learner: “I have a measuring jug but no scale.” Arun: “If you can, ask for a pre-weighed 15 g dose. Use the jug to measure about 250 mL of brew water, with separate water for the rinse. Think roughly 45 mL for the bloom, another 105 mL for the first pulse, and the last 100 mL for the final pour. Treat these as approximations. Spoonfuls of grounds vary with grind and density, so I’d keep the same spoon and fill it the same way if that’s all you have.”",
+      "techniques": [
+        "measurement"
+      ],
+      "locator": "Workshop · Scale alternative"
+    },
+    {
+      "id": "kettle-alternative",
+      "source_id": "pour-over-demo-notes",
+      "kind": "recommendation",
+      "text": "A regular kettle can work if you pour slowly and stop between pulses. A gooseneck makes flow control easier but is not essential. Never transfer boiling water to an unsuitable container.",
+      "techniques": [
+        "equipment",
+        "pour control"
+      ],
+      "locator": "Workshop · Kettle alternative"
+    },
+    {
+      "id": "sour-fast",
+      "source_id": "pour-over-qa",
+      "kind": "recommendation",
+      "text": "Learner: “Mine ran through fast and tastes sharp. Do I add more coffee?” Arun: “Taste it again once it’s cooler. If it still tastes thin and sharply sour, try a slightly finer grind next time. Keep the 15 and 250 the same so you can tell what the grind changed.”",
+      "techniques": [
+        "grind size",
+        "sensory evaluation",
+        "fast drain",
+        "sharp and thin"
+      ],
+      "locator": "Workshop · Sour fast"
+    },
+    {
+      "id": "bitter-slow",
+      "source_id": "pour-over-qa",
+      "kind": "recommendation",
+      "text": "Learner: “My cup dries out my mouth, and it took a long time to drain.” Arun: “Try a little coarser next time, especially if the bed looked muddy. If your pour was splashing, try a gentler pour on a separate brew. Change one thing so you know which helped.”",
+      "techniques": [
+        "grind size",
+        "sensory evaluation"
+      ],
+      "locator": "Workshop · Bitter slow"
+    },
+    {
+      "id": "stalled-bed",
+      "source_id": "pour-over-qa",
+      "kind": "recommendation",
+      "text": "If drainage stalls, stop adding water until the level drops and avoid stirring aggressively. Next time inspect grind fineness, fines and agitation. Never lift an overflowing dripper while holding a hot kettle.",
+      "techniques": [
+        "drawdown",
+        "agitation"
+      ],
+      "locator": "Workshop · Stalled bed"
+    },
+    {
+      "id": "uneven-bed",
+      "source_id": "pour-over-qa",
+      "kind": "explanation",
+      "text": "A large crater or grounds stuck high on one wall may indicate an uneven pour, but the final bed shape alone cannot diagnose extraction. Combine appearance with flow and taste.",
+      "techniques": [
+        "pour control",
+        "sensory evaluation"
+      ],
+      "locator": "Workshop · Uneven bed"
+    },
+    {
+      "id": "weak-balanced",
+      "source_id": "pour-over-qa",
+      "kind": "recommendation",
+      "text": "Learner: “It tastes good, just weaker than I want.” Arun: “A balanced but weak cup is a different problem from a sour, fast cup. Try a little less water for the same coffee dose on the next brew. Keep your grind and pouring pattern steady while you compare.”",
+      "techniques": [
+        "brew ratio",
+        "sensory evaluation"
+      ],
+      "locator": "Workshop · Weak balanced"
+    },
+    {
+      "id": "one-variable",
+      "source_id": "pour-over-qa",
+      "kind": "recommendation",
+      "text": "Write down coffee, dose, water, grind setting, total brew time and taste. For the next attempt change one variable and predict what will happen before brewing. Compare the two cups rather than treating a timer as a score.",
+      "techniques": [
+        "experimentation",
+        "sensory evaluation"
+      ],
+      "locator": "Workshop · One variable"
+    },
+    {
+      "id": "arun-introduction",
+      "source_id": "pour-over-qa",
+      "kind": "explanation",
+      "text": "Arun: “I’m Arun Mehta. I teach home brewing. I share brew notes under the name Arun Brews. In this session we’ll use the scale to repeat the recipe, then use taste to decide what to change.”",
+      "techniques": [
+        "instructor",
+        "coffee educator",
+        "follow"
+      ],
+      "locator": "Workshop · Arun introduction"
+    },
+    {
+      "id": "filter-and-kettle-qa",
+      "source_id": "pour-over-qa",
+      "kind": "recommendation",
+      "text": "Learner: “What filters and kettle are you using? Should I buy them?” Arun: “These are size 02 cone filters from Alder Loop Coffee Supply. The gooseneck is from Copper Finch Brew Tools. Check that the filter fits your dripper first. Use a kettle you can pour steadily from, and prioritise a scale if you already have a suitable kettle.”",
+      "techniques": [
+        "filter supplier",
+        "kettle supplier",
+        "cone filter",
+        "gooseneck",
+        "scale"
+      ],
+      "locator": "Workshop · Filter and kettle qa"
+    },
+    {
+      "id": "bloom-bubbles-qa",
+      "source_id": "pour-over-qa",
+      "kind": "explanation",
+      "text": "Learner: “Mine hardly bubbled. Did I miss the bloom?” Arun: “The amount of bubbling varies with the coffee. Check whether the bed is wet all over. If it is, carry on with the first pulse. If you spot a dry patch, aim the last of your bloom water there before deciding to swirl.”",
+      "techniques": [
+        "bloom",
+        "bubbles",
+        "fresh coffee",
+        "dry grounds"
+      ],
+      "locator": "Workshop · Bloom bubbles qa"
+    },
+    {
+      "id": "pour-wall-qa",
+      "source_id": "pour-over-qa",
+      "kind": "checkpoint",
+      "text": "Learner: “I poured right onto the filter for a second. Is the brew ruined?” Arun: “Carry on. On the next circle, bring the stream back over the grounds. Watch for a big crater or a ring of grounds stranded high on the wall. Those tell you more about where the water went than one stray splash.”",
+      "techniques": [
+        "pour pattern",
+        "paper wall",
+        "crater",
+        "first pulse"
+      ],
+      "locator": "Workshop · Pour wall qa"
+    },
+    {
+      "id": "choose-beans",
+      "source_id": "pour-over-demo-notes",
+      "kind": "recommendation",
+      "text": "Arun: “For today I chose a medium-light washed coffee grown in Chikmagalur, Karnataka. I look for the roast date and a clear description of the lot and processing, then check whether the tasting notes sound like something I want to drink. The place tells me where it grew. It doesn’t guarantee the cup. I’m looking for a bright apple-like taste with enough sweetness to balance it. A darker roast is fine if you prefer toastier flavours.”",
+      "techniques": [
+        "beans",
+        "roast level",
+        "roast date",
+        "acidity",
+        "Chikmagalur",
+        "Karnataka",
+        "washed coffee"
+      ],
+      "locator": "Workshop · Choose beans"
+    },
+    {
+      "id": "c2-setting",
+      "source_id": "pour-over-qa",
+      "kind": "recommendation",
+      "text": "Learner: “Where do I set my C2?” Arun: “On the Timemore Chestnut C2 I’d start at 20 clicks from the gently closed position for this 15 g V60 brew. Count the clicks as you open the dial and avoid forcing the burrs closed. Write 20 down. If the cup drains fast and still tastes thin and sharply sour once cool, try one click finer next time. If it drains slowly and tastes drying, try one click coarser. Other grinders use different scales.”",
+      "techniques": [
+        "Timemore Chestnut C2",
+        "hand grinder",
+        "clicks",
+        "medium-fine",
+        "V60"
+      ],
+      "locator": "Workshop · C2 setting"
+    },
+    {
+      "id": "pre-ground-qa",
+      "source_id": "pour-over-qa",
+      "kind": "recommendation",
+      "text": "Learner: “Can I do this without a hand grinder?” Arun: “Ask the roaster to grind a small bag for pour-over. Choose V60 or pour-over if the order form has a grind menu, or tell them you use a paper cone. Espresso grind is usually too fine for this recipe. Since you can’t change the grind on that bag, keep the dose steady and see what you can learn by changing one other variable.”",
+      "techniques": [
+        "pre-ground",
+        "no grinder",
+        "pour-over grind",
+        "V60 grind",
+        "coffee ground by the roaster",
+        "without a grinder"
+      ],
+      "locator": "Workshop · Pre ground qa"
+    },
+    {
+      "id": "next-brew-qa",
+      "source_id": "pour-over-qa",
+      "kind": "recommendation",
+      "text": "Learner: “How do I know what to change for my second cup?” Arun: “Note the bean, grind setting, dose, water, total drain time, and one sentence on taste after it cools. Pick the thing you want to improve. If the cup was thin and sharply sour and drained fast, test one click finer with the same dose and water. If it was sweet but a little weak, keep the grind and try slightly less water. Write down what you expect to happen, then compare the cups at a similar temperature.”",
+      "techniques": [
+        "practice",
+        "next brew",
+        "brew log",
+        "one variable",
+        "taste"
+      ],
+      "locator": "Workshop · Next brew qa"
+    }
+  ],
+  "activities": [
+    {
+      "id": "brew-a-balanced-cup",
+      "title": "Brew a complete pour-over coffee",
+      "description": "Choose beans, set the grind, and brew a single V60 cup using 15 g of coffee and 250 g of water. Follow the bloom and two pulses, then compare the cup as it cools and plan one adjustment for your next brew.",
+      "materials": [
+        "15 g medium-light coffee, whole bean or ground for V60",
+        "250 g brewing water plus extra for rinsing",
+        "One cone paper filter"
+      ],
+      "equipment": [
+        "Hario V60 or compatible cone dripper",
+        "Stable heatproof server or mug",
+        "Kettle",
+        "Digital scale or measuring jug",
+        "Timer",
+        "Hand grinder if using whole beans",
+        "Thermometer if available"
+      ],
+      "reflection_question": "Swirl the cup gently. Once it’s cool enough to sip, what stands out in the flavour or mouthfeel?",
+      "steps": [
+        {
+          "id": "select-beans",
+          "title": "Choose the coffee and grind",
+          "instruction": "Check the bag for roast level, date, origin, process, and tasting notes. For the workshop recipe, start with a medium-light roast and a medium-fine grind. On a Timemore Chestnut C2, try 20 clicks from gently closed. If buying pre-ground coffee, ask for a V60 or pour-over grind.",
+          "checkpoint": "You know which coffee you’re using and have noted its grind setting or the label on the bag.",
+          "knowledge_ids": [
+            "choose-beans",
+            "grind-size",
+            "c2-setting",
+            "pre-ground-qa"
+          ]
+        },
+        {
+          "id": "check-recipe",
+          "title": "Measure coffee and water",
+          "instruction": "Set aside 15 g of coffee and 250 g of brew water, plus extra water for rinsing. For this roast aim for 93–95°C. If you have no thermometer, boil fresh water and let the vigorous bubbling settle. If you have no scale, use a pre-weighed dose if possible and measure about 250 mL of brew water with a jug.",
+          "checkpoint": "Dose, water and equipment are ready.",
+          "knowledge_ids": [
+            "recipe-ratio",
+            "grind-size",
+            "water-temperature",
+            "scale-alternative",
+            "kettle-alternative",
+            "hot-water-safety",
+            "filter-and-kettle-qa"
+          ]
+        },
+        {
+          "id": "seat-filter",
+          "title": "Rinse the filter and level the coffee",
+          "instruction": "Set the V60 on a stable heatproof server. Fold the seam if there is one, then open and seat the paper inside the dripper. Rinse it with hot water until it fits snugly. Lift the dripper safely and discard the rinse water. Add the grounds, gently shake the dripper to level the bed, then tare the assembled brewer if using a scale.",
+          "checkpoint": "The rinse water is gone, the bed looks flat, and the scale reads zero if you use one.",
+          "knowledge_ids": [
+            "rinse-filter",
+            "hot-water-safety",
+            "filter-and-kettle-qa",
+            "recipe-ratio",
+            "grind-size",
+            "level-bed"
+          ]
+        },
+        {
+          "id": "wet-bed",
+          "title": "Bloom and observe the coffee bed",
+          "instruction": "Start the timer as water first touches the grounds. Pour about 45 g to wet the whole bed and wait until about 0:45. Notice the aroma, the change in colour, and any bubbles as gas escapes. If you see a dry patch, try one small swirl to wet it.",
+          "checkpoint": "No obvious dry islands remain; bubbles may appear.",
+          "knowledge_ids": [
+            "bloom-cue",
+            "bloom-recipe",
+            "why-bloom",
+            "gentle-swirl",
+            "bloom-bubbles-qa"
+          ]
+        },
+        {
+          "id": "pour-to-150",
+          "title": "Make the two main pours",
+          "instruction": "At about 0:45, pour gently in small circles over the coffee bed until you reach 150 g total, including the bloom (about 105 mL added with a jug). Let the water fall close to the bed while the grounds are still wet. Then add the final 100 g or about 100 mL to reach 250 g total. Watch the water level to time the second pour.",
+          "checkpoint": "You reached about 250 g total, kept the bed wet between pours, and avoided digging a deep crater.",
+          "knowledge_ids": [
+            "first-pulse",
+            "pour-height",
+            "pour-pattern",
+            "pour-wall-qa",
+            "second-pulse"
+          ]
+        },
+        {
+          "id": "finish-drawdown",
+          "title": "Let the coffee drain",
+          "instruction": "Wait until the flow slows to occasional drops, note the total time and remove the dripper safely.",
+          "checkpoint": "Record elapsed time; 2:30–3:30 is a reference, not a requirement.",
+          "knowledge_ids": [
+            "drawdown",
+            "stalled-bed",
+            "uneven-bed",
+            "hot-water-safety"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+[project]
+name = "afterclass-backend"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "alembic>=1.16,<2",
+  "fastapi==0.165.0",
+  "pydantic==2.14.4",
+  "sqlalchemy>=2.0,<2.1",
+  "uvicorn==0.54.0",
+  "httpx2==2.16.2",
+  "websockets==15.0.1",
+  "openai[realtime]==3.60.0",
+]
+
