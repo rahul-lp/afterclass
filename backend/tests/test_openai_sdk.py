@@ -6,9 +6,9 @@ from unittest import IsolatedAsyncioTestCase
 import httpx2
 from openai import AsyncOpenAI
 
-from app.voice.answers import ignore_inspection
-from app.voice.b3 import offer
-from app.voice.reasoning import Diagram, OpenAI, ProviderFailure
+from app.modules.voice.answers import ignore_inspection
+from app.modules.voice.b3 import offer
+from app.modules.voice.reasoning import Diagram, OpenAI, ProviderFailure
 
 
 class OpenAISDKTest(IsolatedAsyncioTestCase):

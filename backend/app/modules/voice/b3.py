@@ -10,7 +10,7 @@ from openai import APIError
 from openai.resources.live.sideband import AsyncSidebandConnection
 from app.modules.learning.wrap import get_wrap
 
-from .b4 import run_pair
+from .session import run_pair
 from .coaching import Coach
 from .ending import IMMEDIATE
 from .practice_context import practice_screen
@@ -38,6 +38,8 @@ class NativeTurn:
     end_ms: int
     started_at: float = field(default_factory=monotonic)
     settled_at: float | None = None
+    first_fragment_at: float = 0
+    last_fragment_at: float = 0
     delegation_id: str | None = None
     delegated: asyncio.Event = field(default_factory=asyncio.Event)
     untimed_output: bool = False
@@ -47,7 +49,7 @@ class NativeTurn:
 
 
 async def offer(ai: OpenAI, settings: VoiceSettings, sdp: str, *,
-                recall: tuple[str, list[dict]] | None = None, practice_input: list[dict] | None = None):
+                recall: tuple[str, list[dict]] | None = None, practice_input: list[dict] | None = None, startup=None):
     if recall is None:
         instructions, _ = compose("conversation/practice-live.md")
     else:
@@ -69,10 +71,17 @@ async def offer(ai: OpenAI, settings: VoiceSettings, sdp: str, *,
         session["input"] = history
     if settings.live_voice:
         session["audio"] = {"output": {"voice": settings.live_voice}}
+    if startup:
+        startup("live_create_started")
+    created_at = monotonic()
     try:
         result = await ai.client.live.create(session=session, transport={"type": "webrtc", "sdp": sdp})
     except APIError as error:
+        if startup:
+            startup("live_create_failed", duration_ms=round((monotonic() - created_at) * 1000))
         raise provider_failure(error, "live.create") from error
+    if startup:
+        startup("live_create_returned", duration_ms=round((monotonic() - created_at) * 1000))
     provider_id = getattr(getattr(result, "session", None), "id", None)
     answer = getattr(getattr(result, "transport", None), "sdp", None)
     if not isinstance(provider_id, str) or not LIVE_ID.fullmatch(provider_id) or not isinstance(answer, str) or not answer.startswith("v=0"):
@@ -109,13 +118,15 @@ class Native:
         try:
             # Let the browser negotiate media while the server attaches the sideband.
             await self.coach.send("answer", sdp=answer)
+            self.log("answer_sent")
+            attached_at = monotonic()
             async with self.coach.ai.client.live.sideband.connect(
                 session_id=self.provider_id,
                 websocket_connection_options={"open_timeout": 8, "close_timeout": 1,
                                               "happy_eyeballs_delay": 0.25, "max_size": 1_000_000},
             ) as live:
                 self.live = live
-                self.log("sideband_attached")
+                self.log("sideband_attached", duration_ms=round((monotonic() - attached_at) * 1000))
                 await self.coach.send("ready")
                 await run_pair(self.browser_input(), self.provider_input(live), self.coach.closed_signal.wait())
         finally:
@@ -126,8 +137,10 @@ class Native:
 
     def log(self, stage, **fields):
         metadata = " ".join(f"{key}={value}" for key, value in fields.items())
-        LOGGER.info("b3 session=%s generation=%s stage=%s elapsed_ms=%d %s", self.provider_id,
-                    self.coach.generation, stage, (monotonic() - self.checkpoint_started) * 1000, metadata)
+        LOGGER.info("b3 connection=%s generation=%s stage=%s server_ms=%d elapsed_ms=%d %s", self.coach.connection_id,
+                    self.coach.generation, stage, self.coach.elapsed_ms(),
+                    (monotonic() - self.checkpoint_started) * 1000, metadata)
+        self.coach.diagnostic(stage, **fields)
 
     async def browser_input(self):
         while True:
@@ -159,7 +172,9 @@ class Native:
                                       "first_audio", "audio_timeout", "speech_signal_quiet")
                         and stage not in self.browser_events):
                     self.browser_events.add(stage)
-                    self.log(f"browser_{stage}", reply=reply_id)
+                    browser_ms = event.get("browser_ms")
+                    self.log(f"browser_{stage}", reply=reply_id,
+                             browser_ms=browser_ms if type(browser_ms) is int and 0 <= browser_ms <= 2_000_000 else None)
                     self.report_delivery()
             if kind in ("native_guidance_received", "native_output_reset"):
                 generation = event.get("generation")
@@ -173,10 +188,18 @@ class Native:
                                  track_present=event.get("track_present") is True)
             if kind == "native_capture_ready":
                 fields = {
-                    key: event[key] for key in ("mic_ms", "offer_ms", "answer_ms", "sideband_ms", "media_ms", "capture_ms")
+                    key: event[key] for key in ("reconnect_loaded_ms", "mic_requested_ms", "mic_ms", "socket_open_ms",
+                                     "offer_created_ms", "ice_started_ms", "ice_done_ms", "offer_ms",
+                                     "answer_received_ms", "answer_ms", "sideband_ms", "media_ms", "capture_ms")
                     if type(event.get(key)) is int and 0 <= event[key] <= 120_000
                 }
                 if fields:
+                    for key, allowed in (
+                        ("mic_permission", ("granted", "prompt", "denied", "unknown")),
+                        ("ice_result", ("complete", "deadline")),
+                    ):
+                        if event.get(key) in allowed:
+                            fields[key] = event[key]
                     self.log("browser_capture_ready", **fields)
             if kind == "native_audio_diagnostics":
                 self.log_audio_diagnostics(event)
@@ -187,7 +210,7 @@ class Native:
                 await self.coach.request_visual(event)
 
     async def end_from_browser(self):
-        pass
+        await self.coach.end_voice()
 
     async def sync_screen(self, *, final_reply=False):
         if not self.coach.practice_id or (self.coach.closing and not final_reply):
@@ -265,6 +288,8 @@ class Native:
                 "using the following verified update. Preserve the meaning and specifics. "
                 "Stay quiet if you already answered or the learner has moved on.\n\n" + commentary
             )
+        self.coach.diagnostic("commentary_text", reply=reply_id, utterance=self.caption_id if turn else None,
+                              approved_speech=speech, commentary=commentary)
         await self.live.session.commentary.append(content=commentary, delegation_id=delegation, event_id=reply_id)
         self.log("commentary_sent", reply=reply_id, scoped=delegation is not None)
         self.playback_timer = asyncio.create_task(self.check_playback(generation, reply_id))
@@ -327,6 +352,7 @@ class Native:
         if not candidate or not self.pending:
             return
         immediate_stop = IMMEDIATE.fullmatch(self.pending[-1][1].strip()) is not None
+        settle_reason = "stop_phrase" if immediate_stop else "delegated_idle" if candidate.delegation_id else "idle"
         if not immediate_stop:
             await asyncio.sleep(TRANSCRIPT_SETTLE_SECONDS if candidate.delegation_id else UNDELEGATED_SETTLE_SECONDS)
         if not self.pending or self.coach.muted:
@@ -344,7 +370,11 @@ class Native:
             self.accept_delegation(*early)
         self.log("transcript_settled", utterance=self.caption_id, fragments=len(fragments),
                  chars=len(text), start_ms=min(start for start, _ in self.pending),
-                 end_ms=turn.end_ms, delegated=turn.delegated.is_set())
+                 end_ms=turn.end_ms, delegated=turn.delegated.is_set(), reason=settle_reason,
+                 first_fragment_server_ms=self.coach.elapsed_ms(turn.first_fragment_at),
+                 last_fragment_server_ms=self.coach.elapsed_ms(turn.last_fragment_at),
+                 last_to_settle_ms=round((turn.settled_at - turn.last_fragment_at) * 1000))
+        self.coach.diagnostic("assembled_transcript", utterance=self.caption_id, text=text[:4200])
         await self.coach.send("caption", text=text[:4200], final=True, utterance_id=self.caption_id)
         await self.coach.send("speech_end")
 
@@ -394,6 +424,7 @@ class Native:
                      turn_ms=round((monotonic() - turn.started_at) * 1000), **fields)
 
         if turn.generation == self.coach.generation:
+            self.log("luna_dispatch", utterance=utterance_id)
             self.coach.launch(text, deliver, turn.generation, accepted=accepted, diagnostics=diagnostics,
                               live_answered=lambda: not turn.delegation_id and self.live_output_seen(turn),
                               no_speech=no_speech)
@@ -416,6 +447,7 @@ class Native:
             if kind == INPUT and not self.coach.muted and not self.coach.closing:
                 text, start, end = event.get("delta"), event.get("start_ms"), event.get("end_ms")
                 if isinstance(text, str) and text.strip() and type(start) is int and type(end) is int and end > self.finalized_end:
+                    received_at = monotonic()
                     previous = self.turn
                     if not self.pending or (previous and previous.settled_at is not None):
                         if not any(character.isalnum() for character in text):
@@ -432,14 +464,19 @@ class Native:
                             self.caption_id += 1
                         await self.break_playback("input_transcript")
                         self.checkpoint_started = monotonic()
-                        self.turn = NativeTurn(self.coach.generation, start, end)
+                        first_received = previous.first_fragment_at if continuing else received_at
+                        self.turn = NativeTurn(self.coach.generation, start, end, first_fragment_at=first_received)
                         early, self.early_delegation = self.early_delegation, None
                         if early:
                             self.accept_delegation(*early)
-                        self.log("speech_detected", offset_ms=start, continued=continuing)
+                        self.log("speech_detected", utterance=self.caption_id, offset_ms=start, continued=continuing,
+                                 received_server_ms=self.coach.elapsed_ms(received_at))
                     if self.turn:
                         self.turn.end_ms = max(self.turn.end_ms, end)
+                        self.turn.last_fragment_at = received_at
                     self.pending.append((start, text))
+                    self.coach.diagnostic("input_fragment", utterance=self.caption_id, start_ms=start, end_ms=end,
+                                          received_server_ms=self.coach.elapsed_ms(received_at), chars=len(text))
                     caption = " ".join(part.strip() for _, part in sorted(self.pending, key=lambda part: part[0]))
                     await self.coach.send("caption", text=caption[:4200], final=False, utterance_id=self.caption_id)
                     self.schedule()
@@ -506,10 +543,14 @@ class Native:
         if route == "matched_reply":
             self.browser_events.add("output_transcript")
             self.report_delivery()
+            self.coach.diagnostic("output_text", route=route, reply=reply, delta=delta[:1200])
             await self.coach.send("native_transcript", reply_id=reply, delta=delta)
         elif route == "live_unattributed":
             if type(start) is int and self.live_entry_end is not None and start - self.live_entry_end > 1200:
                 self.live_entry += 1
             if type(end) is int:
                 self.live_entry_end = max(self.live_entry_end or 0, end)
+            self.coach.diagnostic("output_text", route=route, entry=self.live_entry, delta=delta[:1200])
             await self.coach.send("live_practice_delta", entry_id=self.live_entry, delta=delta)
+        else:
+            self.coach.diagnostic("output_text", route=route, reply=source, delta=delta[:1200])

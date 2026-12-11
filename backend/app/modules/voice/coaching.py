@@ -1,6 +1,8 @@
 import asyncio
 import logging
+from collections import deque
 from dataclasses import asdict
+from time import monotonic
 from uuid import uuid4
 
 from sqlalchemy import select
@@ -16,7 +18,7 @@ from app.modules.learning.service import LearningService
 from app.modules.learning.wrap import WrapCommand, apply_wrap, get_wrap, view_wrap
 
 from .answers import (
-    LANGUAGE_INDEX, answer_question, candidates, recall_speech, source_context, spoken, workshop_brief, workshop_facts,
+    LANGUAGE_INDEX, candidates, source_context, spoken, workshop_brief, workshop_facts,
 )
 from .diagrams import Diagrams
 from .ending import IMMEDIATE, message
@@ -55,6 +57,10 @@ class Coach:
         self.diagrams = diagrams
         self.recall_parent = recall_parent if practice_id is None else None
         self.inspect_enabled = inspect and settings.inspect
+        self.connection_id = ""
+        self.started_at = monotonic()
+        self.diagnostic_events: deque[dict] = deque(maxlen=240)
+        self.diagnostic_task: asyncio.Task | None = None
         self.generation = 0
         self.muted = False
         self.closing = False
@@ -82,6 +88,29 @@ class Coach:
         if self.inspect_enabled:
             await self.send("inspect", trace=trace, **data)
 
+    def diagnostic(self, stage: str, **fields):
+        if not self.inspect_enabled:
+            return
+        self.diagnostic_events.append({
+            "stage": stage, "connection": self.connection_id, "generation": self.generation,
+            "server_ms": self.elapsed_ms(), **fields,
+        })
+        if not self.diagnostic_task or self.diagnostic_task.done():
+            self.diagnostic_task = asyncio.create_task(self.flush_diagnostics())
+
+    def elapsed_ms(self, at: float | None = None) -> int:
+        return round(((monotonic() if at is None else at) - self.started_at) * 1000)
+
+    async def flush_diagnostics(self):
+        try:
+            while self.diagnostic_events:
+                await asyncio.sleep(0.08)
+                events = list(self.diagnostic_events)
+                self.diagnostic_events.clear()
+                await self.send("voice_diagnostics", events=events)
+        except (WebSocketDisconnect, RuntimeError, OSError):
+            self.diagnostic_events.clear()
+
     async def interrupt(self):
         self.generation += 1
         if self.delivery_task and not self.delivery_task.done():
@@ -90,6 +119,8 @@ class Coach:
 
     async def close(self):
         tasks = [*self.turns]
+        if self.diagnostic_task:
+            tasks.append(self.diagnostic_task)
         if self.visual_task:
             tasks.append(self.visual_task)
         if self.close_timer:
@@ -134,6 +165,11 @@ class Coach:
         trace = str(uuid4())
 
         async def inspect(data):
+            if data["stage"] == "invocation" and isinstance(data.get("validated"), dict):
+                proposal = data["validated"]
+                self.diagnostic("luna_proposal", generation=generation, trace=trace, operation=data["operation"],
+                                speech=proposal.get("speech"), card=proposal.get("card"),
+                                next_question=proposal.get("next_question"))
             if diagnostics and data["stage"] == "invocation":
                 usage = data.get("usage") or {}
                 input_details = usage.get("input_tokens_details") or {}
@@ -162,7 +198,6 @@ class Coach:
                 await self.wrap_turn(workshop, practice, text, deliver, generation, accepted, inspect, no_speech)
                 return
             if practice is None:
-                await self.recall_turn(workshop, text, deliver, generation, accepted, inspect)
                 return
 
             with self.sessions() as db:
@@ -182,7 +217,7 @@ class Coach:
                 workshop, text, self.dialogue, context["current_step"], viewed_step=context.get("viewed_step"),
                 upcoming_step=(next(iter(context["upcoming_steps"]), None)
                                if context["screen"] == "practice_step" else None),
-                limit=self.settings.practice_source_limit if self.settings.pipeline == "b3" else 60,
+                limit=self.settings.practice_source_limit,
             )
             decision = await self.ai.structured(
                 self.settings.reasoning_model, Decision, ("coaching/luna-practice.md",),
@@ -246,6 +281,8 @@ class Coach:
                             text_source="card" if card else "speech" if speech else "none",
                             text_chars=len(card or speech), speech_chars=len(speech),
                             review_opened=bool(command and committed.status in {"completed", "partial"}))
+            self.diagnostic("coach_text_selected", generation=generation, trace=trace,
+                            practice_version=committed.version, approved_speech=speech, card=card or speech)
             if speech or card:
                 await self.send("guidance", generation=generation, title="Practice coach",
                                 text=card or speech, citations=citations, mode=decision.mode)
@@ -397,9 +434,14 @@ class Coach:
                        "closing": should_close, "spoken": speech})
         if should_close:
             farewell = speech if decision.action == "close" and state.stage in {"closure", "closed"} else message("farewell", decision.language)
-            await self.close_after_reply(text, spoken(farewell or message("farewell", decision.language)), decision.language, generation, deliver)
+            approved = spoken(farewell or message("farewell", decision.language))
+            self.diagnostic("coach_text_selected", generation=generation, practice_version=practice.version,
+                            wrap_version=result["wrap"]["version"], approved_speech=approved, card=approved)
+            await self.close_after_reply(text, approved, decision.language, generation, deliver)
         elif speech:
             speech = speech if speech == result["wrap"]["question"] else spoken(speech)
+            self.diagnostic("coach_text_selected", generation=generation, practice_version=practice.version,
+                            wrap_version=result["wrap"]["version"], approved_speech=speech, card=speech)
             await self.send("guidance", generation=generation, title="Practice coach", text=speech)
             await self.reply(text, speech, decision.language, generation, deliver)
         else:
@@ -434,39 +476,6 @@ class Coach:
             await self.browser.close(code=1000)
         finally:
             self.closed_signal.set()
-
-    async def recall_turn(self, workshop, text, deliver, generation, accepted, inspect):
-        with self.sessions() as db:
-            recent = self.service(db).recall_context(self.workshop_id, self.recall_parent)
-        decision, answer = await answer_question(
-            self.ai, self.settings.reasoning_model, workshop, text, recent, self.language, inspect, voice=True,
-        )
-        if generation != self.generation or self.muted:
-            return
-        if accepted:
-            accepted()
-        if decision.policy == "silent":
-            await inspect({"stage": "orchestration", "operation": "recall", "policy": "silent"})
-            await self.send("settled")
-            return
-        self.language = decision.language
-        citations = answer["citations"]
-        with self.sessions.begin() as db:
-            exchange = self.service(db).history.save_recall(
-                self.workshop_id, text, citations[0] if citations else None, answer, parent_id=self.recall_parent,
-            )
-        self.recall_parent = exchange["id"]
-        await self.send("recall", exchange=exchange)
-        speech = recall_speech(decision, answer)
-        await inspect({"stage": "orchestration", "operation": "recall", "policy": decision.policy,
-                       "about_afterclass": bool(decision.about_afterclass),
-                       "proposed_evidence": [item.source_id for item in decision.evidence],
-                       "citations": [item["knowledge_id"] for item in citations], "spoken": speech})
-        if generation != self.generation:
-            return
-        await self.send("guidance", generation=generation, title="Workshop recall", text=answer["text"],
-                        supplementary=answer["supplementary"], citations=citations)
-        await self.reply(text, speech, decision.language, generation, deliver)
 
     async def reply(self, learner_text, speech, language, generation, deliver):
         if generation != self.generation:

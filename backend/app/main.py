@@ -10,15 +10,17 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import Settings
 from app.db import create_database
+from app.modules.identity.api import identity_routes
 from app.modules.instruction.api import workshop_routes
 from app.modules.instruction.persistence import SqlWorkshopRepository, WorkshopRow
 from app.modules.instruction.service import WorkshopService
 from app.modules.learning.api import learning_routes
-from app.voice.answers import answer_question, ignore_inspection
-from app.voice.diagrams import Diagrams
-from app.voice.reasoning import OpenAI, ProviderFailure
-from app.voice.api import voice_routes
-from app.voice.settings import VoiceSettings
+from app.modules.learning.demo import seed_demo
+from app.modules.voice.answers import answer_question, ignore_inspection
+from app.modules.voice.diagrams import Diagrams
+from app.modules.voice.reasoning import OpenAI, ProviderFailure
+from app.modules.voice.api import voice_routes
+from app.modules.voice.settings import VoiceSettings
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -51,16 +53,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     async def workshop_answer(workshop, question, recent):
         try:
-            _, answer = await answer_question(
+            return await answer_question(
                 recall_ai, voice.reasoning_model, workshop, question, recent,
-                "auto", ignore_inspection, voice=False,
+                "auto", ignore_inspection,
             )
-            return answer
         except ProviderFailure as error:
             raise HTTPException(503, detail="The workshop coach is temporarily unavailable. Try again.") from error
 
-    api.include_router(learning_routes(workshops, sessions, workshop_answer if recall_ai else None,
-                                       secure_session_cookie=settings.secure_session_cookie))
+    def populate_demo(db: Session, learner_id: str, profile: str) -> None:
+        seed_demo(db, workshops, learner_id, profile)
+
+    local_demo = populate_demo if settings.demo_profiles and not settings.secure_session_cookie else None
+    api.include_router(identity_routes(sessions, secure=settings.secure_session_cookie, seed_demo=local_demo))
+    api.include_router(learning_routes(workshops, sessions, workshop_answer if recall_ai else None))
     api.include_router(voice_routes(workshops, sessions, voice, diagrams, ai))
 
     @api.get("/healthz", include_in_schema=False)

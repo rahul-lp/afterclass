@@ -1,5 +1,7 @@
 # AfterClass V1 — Business semantics and product specification
 
+> Historical design and prototype notes. The active application on this branch uses B3 or text and touch. The B4 implementation and its original notes are preserved in the local ignored archive. See the root README and prompt inventory for current setup.
+
 **Status:** Proposed implementation for the fresh AfterClass monorepo. Based on the supplied AfterClass domain notes, the Round 2 brief, and a review of the archived voice prototypes. Provider access and live performance remain to be verified. The archive is a reference for the new build.
 
 ## 1. Product and release scope

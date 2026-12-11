@@ -5,10 +5,11 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "../../components/button";
 import { BackLink } from "../../components/page-header";
 import { Field } from "../../components/field";
-import type { Workshop } from "./api";
-import { request, type JournalDraft, type Practice, type PracticeDetail, type Transition, type WrapAction, type WrapDetail } from "./learning-client";
+import type { Workshop } from "../workshops/api";
+import { request, type JournalDraft, type Practice, type PracticeDetail, type Transition, type WrapAction, type WrapDetail } from "../workshops/learning-client";
+import { PracticeInspector } from "./practice-inspector";
 import { PracticeWrap } from "./practice-wrap";
-import { Voice, type VoiceStatus } from "./voice";
+import { Voice, type VoiceStatus } from "../voice/voice";
 
 export function PracticeSession({ details, workshop, voice, starting, onChange, onStart }: {
   details: PracticeDetail;
@@ -33,7 +34,6 @@ export function PracticeSession({ details, workshop, voice, starting, onChange, 
       .catch((error: Error) => { if (active) setStatus(error.message); });
     return () => { active = false; };
   }, [finished, practice.id]);
-  const [revisions, setRevisions] = useState(details.plan_history);
   const [viewed, setViewed] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -93,28 +93,6 @@ export function PracticeSession({ details, workshop, voice, starting, onChange, 
     });
   }
 
-  function revise(event: FormEvent<HTMLFormElement>, current: Practice, index: number) {
-    event.preventDefault();
-    const values = new FormData(event.currentTarget);
-    const pendingSteps = current.steps.slice(current.completed_steps).map((item, offset) => ({
-      id: item.id,
-      title: offset + current.completed_steps === index ? values.get("title") : item.title,
-      instruction: offset + current.completed_steps === index ? values.get("instruction") : item.instruction,
-      checkpoint: offset + current.completed_steps === index ? values.get("checkpoint") || null : item.checkpoint,
-    }));
-    void run(async () => {
-      const updated = await request<Practice>(`practices/${current.id}/revise-plan`, "POST", {
-        version: current.version, pending_steps: pendingSteps, reason: values.get("reason"),
-      });
-      updatePractice(updated);
-      setRevisions((history) => [{
-        revision: current.plan_revision, steps: current.steps, completed_steps: current.completed_steps,
-        superseded_reason: String(values.get("reason")),
-      }, ...history]);
-      setStatus("Plan revised.");
-    });
-  }
-
   const activity = workshop.activities.find((item) => item.id === practice.activity_id);
   const defaultIndex = Math.max(0, Math.min(practice.completed_steps, practice.steps.length - 1));
   const visibleIndex = viewed ?? defaultIndex;
@@ -138,12 +116,20 @@ export function PracticeSession({ details, workshop, voice, starting, onChange, 
     });
   }
 
-  return (
+  async function reloadForVoice() {
+    const detail = await request<PracticeDetail>(`practices/${practice.id}`);
+    const reviewing = detail.practice.status === "completed" || detail.practice.status === "partial";
+    const review = reviewing ? await request<WrapDetail>(`practices/${practice.id}/reflection`) : null;
+    updatePractice(detail.practice);
+    setWrap(review);
+  }
+
+  return (<>
     <Voice<Practice> availability={voice} workshopId={workshop.summary.id} practiceId={practice.id}
       planRevision={practice.plan_revision} step={inProgress ? step : undefined} startLabel={voiceLabel}
       observations={wrap?.observations}
       activeStepId={inProgress ? practice.steps[defaultIndex]?.id : undefined}
-      stateVersion={practice.version} wrapVersion={wrap?.wrap.version} disconnect={disconnect} onPractice={updatePractice}
+      stateVersion={practice.version} wrapVersion={wrap?.wrap.version} disconnect={disconnect} onPractice={updatePractice} onReconnect={reloadForVoice}
       onWrap={(value) => setWrap((current) => current && current.wrap.version > value.wrap.version ? current : value)}
       renderWorkspace={({ controls, visual, coach, transcript, status: voiceState }) => (
         <div className="practice-workspace" data-stage={inProgress ? "execution" : preparing ? "preparation" : "review"}>
@@ -212,23 +198,6 @@ export function PracticeSession({ details, workshop, voice, starting, onChange, 
                 {visibleIndex !== defaultIndex && <Button type="button" onClick={() => setViewed(null)}>Return to current step</Button>}
               </div>
             </article>}
-            {inProgress && step && visibleIndex >= practice.completed_steps && <details className="practice-secondary" key={`${practice.plan_revision}:${step.id}`}>
-              <summary>Revise this step</summary>
-              <form className="flow-form" onSubmit={(event) => revise(event, practice, visibleIndex)}>
-                <Field label="Title"><input name="title" defaultValue={step.title} required maxLength={500} /></Field>
-                <Field label="Instruction"><textarea name="instruction" defaultValue={step.instruction} required maxLength={2000} /></Field>
-                <Field label="What to look for"><input name="checkpoint" defaultValue={step.checkpoint ?? ""} maxLength={500} /></Field>
-                <Field label="Why change it?"><input name="reason" required maxLength={500} /></Field>
-                <Button disabled={busy}>Save revision</Button>
-              </form>
-            </details>}
-            {revisions.length > 0 && <details className="practice-secondary">
-              <summary>Earlier plans</summary>
-              <ul className="recall-list">{revisions.map((revision) => <li key={revision.revision}>
-                <strong>Revision {revision.revision}</strong><p>{revision.superseded_reason}</p>
-                <ol>{revision.steps.map((item) => <li key={item.id}>{item.title}</li>)}</ol>
-              </li>)}</ul>
-            </details>}
             {voiceState === "closing" && <section className="practice-panel"><h2>Closing the session</h2><p>Your microphone is disconnected.</p></section>}
             {voiceState !== "closing" && !preparing && !inProgress && <PracticeWrap practice={practice} detail={wrap} busy={busy}
               starting={starting} onAction={wrapAction} onStart={() => onStart(practice.activity_id)} />}
@@ -255,5 +224,8 @@ export function PracticeSession({ details, workshop, voice, starting, onChange, 
           </footer>
         </div>
       )} />
-  );
+    <PracticeInspector practice={practice} initialRevision={details.practice.plan_revision} initialHistory={details.plan_history}
+      viewedStep={inProgress ? step : undefined} activeStep={inProgress ? practice.steps[defaultIndex] : undefined}
+      detail={wrap} busy={busy} onSave={(draft) => wrapAction("save", { draft })} />
+  </>  );
 }

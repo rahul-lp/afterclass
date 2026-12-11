@@ -6,7 +6,7 @@ from app.modules.identity import persistence as _identity
 from app.modules.instruction import persistence as _instruction
 
 from app.modules.learning import persistence as _learning
-from app.voice import persistence as _voice
+from app.modules.voice import persistence as _voice
 
 settings = Settings.from_env()
 if context.is_offline_mode():

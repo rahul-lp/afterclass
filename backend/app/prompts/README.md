@@ -1,12 +1,14 @@
-# Voice prompt assets
+# Active prompts
 
-The voice orchestrator loads `coaching/luna-practice.md` for each Luna practice decision.
-Workshop excerpts, the latest state, language, and learner turn are passed separately as JSON.
-The structured response contract lives in Python. The application validates citations and commands.
-`presentation/diagram.md` is used for asynchronous SVG work. `conversation/b3.md` initializes the
-native GPT-Live session and works alongside the common policy. B4 uses the committed text for synthesis.
+| Flow | Markdown files in order |
+| --- | --- |
+| B3 standalone voice Q&A | `recall/live.md` |
+| B3 guided practice startup | `conversation/practice-live.md` |
+| Luna practice turn | `coaching/luna-practice.md` |
+| Luna reflection and journal | `common/coaching.md`, `coaching/wrap.md` |
+| Typed recall with OpenAI | `common/coaching.md`, `recall/answer.md`. `common/afterclass.md` is included in the JSON input. |
+| Generated step diagrams | `presentation/diagram.md` |
 
-Files are read at invocation time. With `APP_ENV=development` and `VOICE_INSPECT=1`, the loopback
-frontend allows an explicit per-session opt-in to inspect prompt composition, provider calls, and
-application outcomes. The prompt bundle includes a SHA-256 digest per fragment. Use sample data.
-Inspection is transient and disabled by default. Production logs omit transcripts and prompt content.
+The session and turn builders in `app/modules/voice` assemble workshop and learner context. The structured output models live in `reasoning.py` and `answers.py`.
+
+Prompt files are read when used. The development Compose override mounts them read-only into the container and enables opt-in inspection. Use demo data when inspecting full prompts. Production inspection defaults to off.

@@ -10,6 +10,7 @@ class Settings:
     database_url: str
     seed_dir: Path
     secure_session_cookie: bool = False
+    demo_profiles: bool = False
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -19,4 +20,5 @@ class Settings:
                 environ.get("WORKSHOP_SEED_DIR", Path(__file__).resolve().parents[2] / "data/seed/workshops")
             ),
             secure_session_cookie=environ.get("SECURE_SESSION_COOKIE") == "1",
+            demo_profiles=environ.get("AFTERCLASS_DEMO_PROFILES") == "1",
         )

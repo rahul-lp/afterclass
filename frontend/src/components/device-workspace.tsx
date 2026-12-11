@@ -11,7 +11,7 @@ const devices = [
 ] as const;
 
 export function DeviceWorkspace({ children, preview }: { children: ReactNode; preview: boolean }) {
-  const [device, setDevice] = useState<(typeof devices)[number]>(devices[2]);
+  const [device, setDevice] = useState<(typeof devices)[number]>(devices[0]);
   const [room, setRoom] = useState({ width: 0, height: 0 });
   const stage = useRef<HTMLDivElement>(null);
   useEffect(() => {

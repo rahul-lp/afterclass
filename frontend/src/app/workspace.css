@@ -81,18 +81,12 @@ summary { list-style-position: inside; }
   .sidebar-nav a:not([aria-current]):hover { background: var(--color-surface); }
   .sidebar-nav .nav-lock { width: .75rem; height: .75rem; margin-inline-start: auto; }
   .sidebar-footer { margin-top: auto; border-top: 1px solid var(--color-border); padding-top: var(--space-2); display: grid; }
-  .mobile-nav, .profile-avatar { display: none; }
+  .mobile-nav { display: none; }
   .app-shell:not(:has([data-immersive])) .screen-content { padding-bottom: var(--space-7); }
 }
 
-.page-header { display: flex; align-items: start; justify-content: space-between; gap: var(--space-4); }
+.page-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
 .page-header > div { display: grid; gap: var(--space-2); }
-.profile-avatar {
-  align-items: center; justify-content: center; flex: none; padding: 0;
-  width: var(--target-size); height: var(--target-size); border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill); color: var(--color-muted); background: var(--color-accent-surface);
-}
-.profile-avatar:not([hidden]) > svg { width: 1.12rem; height: 1.12rem; vertical-align: middle; }
 .home-page, .library-page { gap: var(--space-6); padding-top: clamp(1.4rem, 4.6cqi, 2.75rem); }
 .home-page { gap: var(--space-4); }
 .welcome-strip {
@@ -244,3 +238,18 @@ summary { list-style-position: inside; }
   .glass-surface { background: var(--color-surface) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
   .glass-surface::before { display: none; }
 }
+
+.practice-inspector {
+  margin-block-start: .5rem;
+  border-block-start: 1px solid var(--color-border);
+  padding-block-start: .5rem;
+  font-size: .82rem;
+  overflow-wrap: anywhere;
+}
+.practice-inspector > summary { min-height: var(--target-size); }
+.practice-inspector details { margin-block-start: .65rem; }
+.practice-inspector dl { display: grid; gap: .2rem; margin-block: .5rem; }
+.practice-inspector dt { color: var(--color-muted); }
+.practice-inspector dd { margin: 0 0 .35rem; }
+.practice-inspector :where(ol, ul) { padding-inline-start: 1.15rem; }
+.practice-inspector .flow-form { margin-block-start: .5rem; }

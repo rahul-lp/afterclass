@@ -11,5 +11,6 @@ class LearnerRow(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    demo_profile: Mapped[str | None] = mapped_column(String(20))
     preferred_language: Mapped[str | None] = mapped_column(String(32))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

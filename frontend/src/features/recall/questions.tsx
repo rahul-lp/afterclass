@@ -4,10 +4,10 @@ import { useRef, useState, type FormEvent } from "react";
 import { ArrowUp, ChevronLeft, Mic } from "lucide-react";
 import { Button } from "../../components/button";
 import { SectionHeading } from "../../components/page-header";
-import type { Workshop } from "./api";
-import type { Exchange } from "./learning-client";
+import type { Workshop } from "../workshops/api";
+import type { Exchange } from "../workshops/learning-client";
 import { SourceEvidence } from "./source-evidence";
-import { Voice, type VoiceStatus } from "./voice";
+import { Voice, type VoiceStatus } from "../voice/voice";
 
 export function Questions({ workshop, history, voice, busy, onAsk, onRecall }: {
   workshop: Workshop;

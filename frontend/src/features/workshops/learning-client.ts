@@ -1,5 +1,5 @@
 import type { Workshop } from "./api";
-import type { Citation } from "./source-evidence";
+import type { Citation } from "../recall/source-evidence";
 
 export type PracticeStatus = "preparing" | "active" | "paused" | "completed" | "partial" | "abandoned";
 export type Transition = "pause" | "resume" | "finish-early" | "abandon";
@@ -26,6 +26,9 @@ export type Practice = {
   plan_revision: number;
   outcome_note: string;
 };
+export type HomePractice = Pick<Practice, "id" | "workshop_id" | "activity_id" | "title" | "status" | "focus"> & {
+  step_title?: string | null;
+};
 export type PlanRevision = { revision: number; steps: Practice["steps"]; completed_steps: number; superseded_reason: string };
 
 export type Journal = { reflection: string; improvement_focus: string; summary?: JournalDraft | null };
@@ -38,19 +41,7 @@ export type Exchange = {
 };
 export type Overview = { recall: Exchange[]; practices: Practice[] };
 
-export async function request<T>(path: string, method = "GET", body?: object): Promise<T> {
-  const response = await fetch(`/api/learning/${path}`, {
-    method,
-    headers: body ? { "content-type": "application/json" } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-    cache: "no-store",
-  });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new Error(typeof error.detail === "string" ? error.detail : "The request failed. Try again.");
-  }
-  return response.status === 204 ? undefined as T : response.json();
-}
+export { request } from "../../lib/learning-api";
 
 export type PracticeDetail = { practice: Practice; journal: Journal | null; plan_history: PlanRevision[] };
 

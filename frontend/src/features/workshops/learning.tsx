@@ -8,10 +8,10 @@ import { Button } from "../../components/button";
 import { BackLink } from "../../components/page-header";
 import type { Workshop } from "./api";
 import { request, sessionLink, type Exchange, type Overview, type Practice, type PracticeDetail } from "./learning-client";
-import { PracticeList } from "./practice-list";
-import { PracticeSession } from "./practice-session";
-import { Questions } from "./questions";
-import type { VoiceStatus } from "./voice";
+import { PracticeList } from "../practice/practice-list";
+import { PracticeSession } from "../practice/practice-session";
+import { Questions } from "../recall/questions";
+import type { VoiceStatus } from "../voice/voice";
 import { WorkshopThumbnail } from "./workshop-list";
 
 export function Learning({ workshop, voice }: { workshop: Workshop; voice: VoiceStatus }) {

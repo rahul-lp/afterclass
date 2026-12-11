@@ -1,9 +1,11 @@
 services:
   frontend:
     environment:
+      AFTERCLASS_DEMO_PROFILES: "1"
       AFTERCLASS_DEVICE_PREVIEW: "1"
   backend:
     environment:
+      AFTERCLASS_DEMO_PROFILES: "1"
       APP_ENV: development
       VOICE_INSPECT: "1"
     volumes:

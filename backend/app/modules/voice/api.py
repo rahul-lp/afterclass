@@ -1,5 +1,8 @@
 import asyncio
 import logging
+import re
+from time import monotonic
+from uuid import uuid4
 from urllib.parse import urlsplit
 
 from openai import APIError
@@ -8,13 +11,12 @@ from sqlalchemy.orm import Session, sessionmaker
 from websockets.exceptions import InvalidStatus, WebSocketException
 
 from app.modules.instruction.repository import WorkshopRepository
-from app.modules.learning.api import existing_learner
+from app.modules.identity.service import existing_learner
 from app.modules.learning.models import Missing
 from app.modules.learning.persistence import SqlLearningRepository
 from app.modules.learning.wrap import get_wrap
 
 from .b3 import Native, offer
-from .b4 import Sarvam
 from .coaching import Coach
 from .diagrams import Diagrams
 from .live_recall import LiveRecall, recall_setup
@@ -22,7 +24,7 @@ from .practice_context import practice_startup
 from .reasoning import OpenAI, ProviderFailure, compose, provider_failure
 from .settings import VoiceSettings
 
-LOGGER = logging.getLogger(__name__)
+LOGGER = logging.getLogger("uvicorn.error.afterclass.voice")
 
 
 def voice_routes(workshops: WorkshopRepository, sessions: sessionmaker[Session],
@@ -85,7 +87,17 @@ def voice_routes(workshops: WorkshopRepository, sessions: sessionmaker[Session],
         coach = Coach(browser, settings, ai, sessions, workshops, learner, workshop, practice,
                       browser.query_params.get("inspect") == "1", diagrams,
                       browser.query_params.get("parent") or None)
-        LOGGER.info("voice session started pipeline=%s", settings.pipeline)
+        supplied_id = browser.query_params.get("connection", "")
+        coach.connection_id = supplied_id if re.fullmatch(r"[0-9a-f-]{36}", supplied_id) else str(uuid4())
+        started = monotonic()
+        LOGGER.info("voice session started connection=%s", coach.connection_id)
+
+        def startup(stage, **fields):
+            LOGGER.info("voice startup connection=%s stage=%s server_ms=%s %s",
+                        coach.connection_id, stage, coach.elapsed_ms(),
+                        " ".join(f"{key}={value}" for key, value in fields.items()))
+            coach.diagnostic(stage, **fields)
+
         try:
             catalogue, _ = coach.snapshot()
             recent = []
@@ -93,44 +105,46 @@ def voice_routes(workshops: WorkshopRepository, sessions: sessionmaker[Session],
                 with sessions() as db:
                     recent = coach.service(db).recall_context(workshop, coach.recall_parent)
             async with asyncio.timeout(30 * 60):
-                if settings.pipeline == "b4":
-                    await Sarvam(coach).run()
-                else:
-                    async with asyncio.timeout(15):
-                        message = await browser.receive_json()
-                        if not isinstance(message, dict):
-                            raise ProviderFailure("A valid WebRTC offer is required.")
-                        sdp = message.get("sdp")
-                        if message.get("type") != "offer" or not isinstance(sdp, str) or len(sdp) > 32_000 or not sdp.startswith("v=0"):
-                            raise ProviderFailure("A valid WebRTC offer is required.")
-                        if not practice:
-                            prompt, fragments, history = recall_setup(catalogue, recent)
-                            if coach.inspect_enabled:
-                                await coach.inspect("session", {"stage": "composition", "operation": "GPT-Live Q&A",
-                                                               "prompt": prompt, "fragments": fragments, "input": history})
-                            provider_id, answer = await offer(ai, settings, sdp, recall=(prompt, history))
-                            native = LiveRecall(coach, provider_id)
-                        else:
-                            catalogue, attempt = coach.snapshot()
-                            viewed = (browser.query_params.get("viewed_step")
-                                      if browser.query_params.get("plan_revision") == str(attempt.plan_revision) else None)
-                            with sessions() as db:
-                                previous = (coach.service(db).history.prior_learning(workshop, attempt.activity_id)
-                                            if attempt.prior_journal_id else None)
-                                review = (get_wrap(coach.service(db), attempt)
-                                          if attempt.status in {"completed", "partial"} else None)
-                                history = practice_startup(db, catalogue, attempt, viewed,
-                                                           previous[0] if previous else None, wrap=review)
-                            if coach.inspect_enabled:
-                                prompt, fragments = compose("conversation/practice-live.md")
-                                await coach.inspect("session", {"stage": "composition", "operation": "GPT-Live Practice",
-                                                               "prompt": prompt, "fragments": fragments, "input": history})
-                            provider_id, answer = await offer(ai, settings, sdp, practice_input=history)
-                            if viewed:
-                                coach.set_view({"step_id": viewed, "plan_revision": attempt.plan_revision})
-                            native = Native(coach, provider_id, initial_practice=attempt, initial_wrap=review)
-                    await native.run(answer)
-        except WebSocketDisconnect:
+                async with asyncio.timeout(15):
+                    message = await browser.receive_json()
+                    if not isinstance(message, dict):
+                        raise ProviderFailure("A valid WebRTC offer is required.")
+                    sdp = message.get("sdp")
+                    if message.get("type") != "offer" or not isinstance(sdp, str) or len(sdp) > 32_000 or not sdp.startswith("v=0"):
+                        raise ProviderFailure("A valid WebRTC offer is required.")
+                    startup("offer_received")
+                    snapshot_started = monotonic()
+                    if not practice:
+                        prompt, fragments, history = recall_setup(catalogue, recent)
+                        startup("snapshot_ready", duration_ms=round((monotonic() - snapshot_started) * 1000))
+                        if coach.inspect_enabled:
+                            await coach.inspect("session", {"stage": "composition", "operation": "GPT-Live Q&A",
+                                                           "prompt": prompt, "fragments": fragments, "input": history})
+                        provider_id, answer = await offer(ai, settings, sdp, recall=(prompt, history), startup=startup)
+                        native = LiveRecall(coach, provider_id)
+                    else:
+                        catalogue, attempt = coach.snapshot()
+                        viewed = (browser.query_params.get("viewed_step")
+                                  if browser.query_params.get("plan_revision") == str(attempt.plan_revision) else None)
+                        with sessions() as db:
+                            previous = (coach.service(db).history.prior_learning(workshop, attempt.activity_id)
+                                        if attempt.prior_journal_id else None)
+                            review = (get_wrap(coach.service(db), attempt)
+                                      if attempt.status in {"completed", "partial"} else None)
+                            history = practice_startup(db, catalogue, attempt, viewed,
+                                                       previous[0] if previous else None, wrap=review)
+                        startup("snapshot_ready", duration_ms=round((monotonic() - snapshot_started) * 1000))
+                        if coach.inspect_enabled:
+                            prompt, fragments = compose("conversation/practice-live.md")
+                            await coach.inspect("session", {"stage": "composition", "operation": "GPT-Live Practice",
+                                                           "prompt": prompt, "fragments": fragments, "input": history})
+                        provider_id, answer = await offer(ai, settings, sdp, practice_input=history, startup=startup)
+                        if viewed:
+                            coach.set_view({"step_id": viewed, "plan_revision": attempt.plan_revision})
+                        native = Native(coach, provider_id, initial_practice=attempt, initial_wrap=review)
+                await native.run(answer)
+        except WebSocketDisconnect as error:
+            LOGGER.info("voice browser disconnected connection=%s code=%s", coach.connection_id, error.code)
             return
         except APIError as error:
             await coach.send("notice", detail=str(provider_failure(error, "live.sideband")))
@@ -138,14 +152,15 @@ def voice_routes(workshops: WorkshopRepository, sessions: sessionmaker[Session],
             await coach.send("notice", detail=str(error))
         except (WebSocketException, TimeoutError, OSError, ValueError) as error:
             status_code = error.response.status_code if isinstance(error, InvalidStatus) else None
-            LOGGER.warning("voice disconnected pipeline=%s error=%s status=%s",
-                           settings.pipeline, type(error).__name__, status_code)
+            LOGGER.warning("voice disconnected connection=%s error=%s status=%s",
+                           coach.connection_id, type(error).__name__, status_code)
             await coach.send("notice", detail=(
                 f"The voice provider rejected the connection (HTTP {status_code}). Check credentials and model access."
                 if status_code else "The voice connection closed. Start voice again to reconnect."
             ))
         finally:
             await coach.close()
-            LOGGER.info("voice session finished pipeline=%s", settings.pipeline)
+            LOGGER.info("voice session finished connection=%s elapsed_ms=%d",
+                        coach.connection_id, (monotonic() - started) * 1000)
 
     return router

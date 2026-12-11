@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, Compass, House, LockKeyhole, NotebookPen, Settings, UserRound } from "lucide-react";
+import { BookOpen, Compass, House, LockKeyhole, NotebookPen, Settings } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { GlassSurface } from "./glass-surface";
 
@@ -11,7 +11,6 @@ const navigation = [
   { title: "Library", href: "/library", Icon: BookOpen },
   { title: "Practice", href: null, Icon: Compass },
   { title: "Journal", href: null, Icon: NotebookPen },
-  { title: "Profile", href: null, Icon: UserRound },
   { title: "Settings", href: null, Icon: Settings },
 ];
 
@@ -38,12 +37,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => { screen.current?.scrollTo(0, 0); }, [path]);
 
   return <div className="app-viewport">
-    <div className="app-shell">
+    <div className="app-shell" id="app-shell">
       <aside className="app-sidebar">
         <Link href="/" aria-label="AfterClass home" className="sidebar-brand"><Brand /></Link>
         <nav className="sidebar-nav" aria-label="Main navigation">
           <Destinations from={0} to={4} active={active} />
-          <div className="sidebar-footer"><Destinations from={4} to={6} active={active} /></div>
+          <div className="sidebar-footer"><Destinations from={4} to={5} active={active} /></div>
         </nav>
       </aside>
       <main ref={screen} id="app-screen" className="app-screen">{children}</main>

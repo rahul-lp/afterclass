@@ -7,6 +7,7 @@ export type WorkshopSummary = {
   craft: string;
   instructor_name: string;
   illustrative: boolean;
+  activity_count?: number | null;
 };
 
 export type Workshop = {

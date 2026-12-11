@@ -5,15 +5,15 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Play } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../../components/button";
-import { request, sessionLink, type Practice } from "./learning-client";
+import { request, sessionLink, type HomePractice, type Practice } from "./learning-client";
 import { WorkshopThumbnail } from "./workshop-list";
 
-export function ContinueLearning({ practice, workshopName, focus }: { practice: Practice; workshopName: string; focus?: string }) {
+export function ContinueLearning({ practice, workshopName, focus }: { practice: HomePractice; workshopName: string; focus?: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const retry = practice.status === "completed" || practice.status === "partial";
-  const summary = retry ? focus : practice.focus || practice.steps[practice.completed_steps]?.title;
+  const summary = retry ? focus : practice.focus || practice.step_title;
   async function repeat() {
     setBusy(true);
     setError("");

@@ -3,8 +3,8 @@ import type { NextRequest } from "next/server";
 type Context = { params: Promise<{ path: string[] }> };
 
 const endpoints: Record<string, RegExp> = {
-  GET: /^(workshops\/[a-z0-9-]+|practices\/[a-z0-9-]+(?:\/(?:visual|reflection))?)$/,
-  POST: /^(identity|workshops\/[a-z0-9-]+\/(recall|practices)|practices\/[a-z0-9-]+\/(prepare|complete-step|transition|revise-plan|reflection|visual))$/,
+  GET: /^(home|identity\/profiles|workshops\/[a-z0-9-]+|practices\/[a-z0-9-]+(?:\/(?:visual|reflection))?)$/,
+  POST: /^(identity(?:\/profiles)?|workshops\/[a-z0-9-]+\/(recall|practices)|practices\/[a-z0-9-]+\/(prepare|complete-step|transition|revise-plan|reflection|visual))$/,
   PUT: /^practices\/[a-z0-9-]+\/(journal|equipment)$/,
 };
 
@@ -23,10 +23,16 @@ async function proxy(request: NextRequest, context: Context) {
   }
   const origin = process.env.BACKEND_URL ?? "http://127.0.0.1:8000";
   const headers = new Headers();
-  const cookie = request.cookies.get("afterclass_learner");
-  if (cookie && /^[a-zA-Z0-9_-]{43}$/.test(cookie.value)) {
-    headers.set("cookie", `afterclass_learner=${cookie.value}`);
+  const cookieNames = ["afterclass_learner"];
+  if (path === "identity/profiles") {
+    if (process.env.AFTERCLASS_DEMO_PROFILES !== "1") return new Response(null, { status: 404 });
+    cookieNames.push("afterclass_demo_browser");
   }
+  const cookies = cookieNames.flatMap((name) => {
+    const value = request.cookies.get(name)?.value;
+    return value && /^[a-zA-Z0-9_-]{43}$/.test(value) ? [`${name}=${value}`] : [];
+  });
+  if (cookies.length) headers.set("cookie", cookies.join("; "));
   let body: string | undefined;
   if (request.method !== "GET" && path !== "identity") {
     if (request.headers.get("content-type")?.split(";")[0] !== "application/json") {
@@ -46,9 +52,9 @@ async function proxy(request: NextRequest, context: Context) {
     const outgoing = new Headers({ "cache-control": "no-store" });
     const type = response.headers.get("content-type");
     if (type) outgoing.set("content-type", type);
-    const setCookie = response.headers.get("set-cookie");
-    if (setCookie) {
-      outgoing.set("set-cookie", browserOrigin?.protocol === "https:" ? `${setCookie}; Secure` : setCookie);
+    for (const cookie of response.headers.getSetCookie()) {
+      const secure = browserOrigin?.protocol === "https:" && !/;\s*Secure(?:;|$)/i.test(cookie);
+      outgoing.append("set-cookie", secure ? `${cookie}; Secure` : cookie);
     }
     return new Response(response.body, { status: response.status, headers: outgoing });
   } catch {

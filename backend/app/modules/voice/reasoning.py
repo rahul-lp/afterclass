@@ -12,7 +12,7 @@ from app.modules.learning.wrap import JournalDraft
 from pydantic import BaseModel, Field, StringConstraints
 
 LOGGER = logging.getLogger(__name__)
-PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
+PROMPTS = Path(__file__).resolve().parents[2] / "prompts"
 Inspect = Callable[[dict], Awaitable[None]]
 Short = Annotated[str, StringConstraints(max_length=550)]
 

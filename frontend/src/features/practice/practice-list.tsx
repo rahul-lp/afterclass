@@ -5,8 +5,8 @@ import Link from "next/link";
 import { ChevronRight, Compass } from "lucide-react";
 import { Button } from "../../components/button";
 import { SectionHeading } from "../../components/page-header";
-import type { Workshop } from "./api";
-import { sessionLink, statusLabel, type Practice } from "./learning-client";
+import type { Workshop } from "../workshops/api";
+import { sessionLink, statusLabel, type Practice } from "../workshops/learning-client";
 
 export function PracticeList({ workshop, practices, busy, onStart }: {
   workshop: Workshop;

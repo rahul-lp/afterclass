@@ -12,6 +12,7 @@ class WorkshopSummary:
     craft: str
     instructor_name: str
     illustrative: bool
+    activity_count: int | None = None
 
 
 @dataclass(frozen=True)

@@ -1,4 +1,4 @@
-from sqlalchemy import JSON, Boolean, ForeignKey, ForeignKeyConstraint, Integer, String, select
+from sqlalchemy import JSON, Boolean, ForeignKey, ForeignKeyConstraint, Integer, String, func, select
 from sqlalchemy.orm import Mapped, Session, mapped_column, sessionmaker
 
 from app.db import Base
@@ -56,8 +56,8 @@ class KnowledgeRow(Base):
     content: Mapped[dict] = mapped_column(JSON)
 
 
-def summary(row: WorkshopRow) -> WorkshopSummary:
-    return WorkshopSummary(row.id, row.title, row.description, row.craft, row.instructor_name, row.illustrative)
+def summary(row: WorkshopRow, activity_count: int | None = None) -> WorkshopSummary:
+    return WorkshopSummary(row.id, row.title, row.description, row.craft, row.instructor_name, row.illustrative, activity_count)
 
 
 class SqlWorkshopRepository:
@@ -66,7 +66,11 @@ class SqlWorkshopRepository:
 
     def list_workshops(self) -> list[WorkshopSummary]:
         with self.sessions() as db:
-            return [summary(row) for row in db.scalars(select(WorkshopRow).order_by(WorkshopRow.title, WorkshopRow.id))]
+            activity_count = select(func.count()).where(
+                ActivityRow.workshop_id == WorkshopRow.id, ActivityRow.available,
+            ).correlate(WorkshopRow).scalar_subquery()
+            rows = db.execute(select(WorkshopRow, activity_count).order_by(WorkshopRow.title, WorkshopRow.id))
+            return [summary(row, count) for row, count in rows]
 
     def get_workshop(self, workshop_id: str) -> Workshop | None:
         with self.sessions() as db:

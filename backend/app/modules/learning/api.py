@@ -1,22 +1,18 @@
-import hashlib
-import secrets
 from collections.abc import Awaitable, Callable, Iterator
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, WebSocket
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, StringConstraints
-from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.modules.identity.persistence import LearnerRow
+from app.modules.identity.service import existing_learner
 from app.modules.instruction.models import Workshop
 from app.modules.instruction.repository import WorkshopRepository
 from .models import Conflict, Missing
-from .persistence import SqlLearningRepository, learner_for_token
+from .persistence import SqlLearningRepository
 from .service import LearningService
 from .wrap import WrapCommand, apply_wrap, view_wrap
 
-COOKIE = "afterclass_learner"
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
 ReflectionText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
 
@@ -70,21 +66,9 @@ class SaveJournal(BaseModel):
     improvement_focus: ShortText = ""
 
 
-def digest(token: str) -> str:
-    return hashlib.sha256(token.encode()).hexdigest()
-
-
-def existing_learner(db: Session, request: Request | WebSocket) -> str | None:
-    token = request.cookies.get(COOKIE, "")
-    if len(token) != 43:
-        return None
-    return db.scalar(select(LearnerRow.id).where(LearnerRow.token_hash == digest(token)))
-
-
 def learning_routes(
     workshops: WorkshopRepository, sessions: sessionmaker[Session],
     answerer: Callable[[Workshop, str, list[dict]], Awaitable[dict]] | None = None,
-    *, secure_session_cookie: bool = False,
 ) -> APIRouter:
     router = APIRouter(prefix="/api/v1/learning", tags=["learning"])
 
@@ -104,16 +88,9 @@ def learning_routes(
     # Function scope commits before the response is sent.
     dependency = Depends(service, scope="function")
 
-    @router.post("/identity", status_code=204)
-    def identity(request: Request, response: Response):
-        with sessions.begin() as db:
-            if existing_learner(db, request) is None:
-                token = secrets.token_urlsafe(32)
-                learner_for_token(db, digest(token))
-                response.set_cookie(
-                    COOKIE, token, max_age=60 * 60 * 24 * 365, httponly=True, samesite="lax",
-                    secure=secure_session_cookie or request.url.scheme == "https",
-                )
+    @router.get("/home")
+    def home(learning: LearningService = dependency):
+        return learning.history.home_summary()
 
     @router.get("/workshops/{workshop_id}")
     def overview(workshop_id: str, learning: LearningService = dependency):

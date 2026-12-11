@@ -62,6 +62,42 @@ class WorkshopCatalogueTest(unittest.TestCase):
                 self.assertIn("kite-base-demo", {source["id"] for source in detail.json()["sources"]})
                 self.assertEqual(client.get("/api/v1/workshops/missing").status_code, 404)
 
+    def test_demo_profiles_preserve_and_isolate_practice_history(self):
+        self.migrate()
+        self.seed()
+        settings = Settings(self.url, self.seed_dir, demo_profiles=True)
+        app = create_app(settings)
+        with TestClient(app) as client:
+            prefix = "/api/v1/learning"
+            demo = f"{prefix}/identity/profiles"
+            self.assertEqual(client.get(f"{prefix}/home").status_code, 401)
+            client.post(f"{prefix}/identity")
+            personal = client.cookies.get("afterclass_learner")
+            self.assertEqual(client.get(f"{prefix}/home").json(), {"continuation": None, "reflections": []})
+            self.assertEqual(client.post(demo, json={"profile": "rohan"}).status_code, 204)
+            active = client.get(f"{prefix}/home").json()["continuation"]
+            self.assertEqual(active["status"], "active")
+            path = f"{prefix}/practices/{active['id']}"
+            self.assertEqual(client.get(path).status_code, 200)
+
+            self.assertEqual(client.post(demo, json={"profile": "meera"}).status_code, 204)
+            self.assertEqual(client.get(path).status_code, 404)
+            self.assertEqual(len(client.get(f"{prefix}/home").json()["reflections"]), 1)
+            self.assertEqual(client.post(demo, json={"profile": "aanya"}).status_code, 204)
+            overview = client.get(f"{prefix}/workshops/paper-folding").json()
+            self.assertEqual(len(overview["recall"]), 1)
+            self.assertFalse(overview["practices"])
+
+            self.assertEqual(client.post(demo, json={"profile": "rohan"}).status_code, 204)
+            self.assertEqual(client.get(f"{prefix}/home").json()["continuation"]["id"], active["id"])
+            with TestClient(app) as other:
+                self.assertEqual(other.post(demo, json={"profile": "rohan"}).status_code, 204)
+                self.assertEqual(other.get(path).status_code, 404)
+            self.assertEqual(client.post(demo, json={"profile": "personal"}).status_code, 204)
+            self.assertEqual(client.cookies.get("afterclass_learner"), personal)
+        with TestClient(create_app(self.settings)) as client:
+            self.assertEqual(client.get(demo).status_code, 404)
+
     def test_repeat_seed_and_source_revision_preserve_history(self):
         self.migrate()
         self.seed()

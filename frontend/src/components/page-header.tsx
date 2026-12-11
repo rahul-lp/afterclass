@@ -1,15 +1,15 @@
 import Link from "next/link";
-import { ChevronLeft, UserRound } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
 
 export function BackLink({ href, children }: { href: string; children: ReactNode }) {
   return <Link href={href} className="back-link"><ChevronLeft aria-hidden="true" />{children}</Link>;
 }
 
-export function PageHeader({ title, description }: { title: string; description?: string }) {
+export function PageHeader({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
   return <header className="page-header">
     <div><h1>{title}</h1>{description && <p>{description}</p>}</div>
-    <button className="profile-avatar" type="button" aria-label="Profile" disabled><UserRound aria-hidden="true" /></button>
+    {action}
   </header>;
 }
 

@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { Button } from "../../components/button";
 import { Field } from "../../components/field";
-import type { JournalDraft, Practice, WrapAction, WrapDetail } from "./learning-client";
+import type { JournalDraft, Practice, WrapAction, WrapDetail } from "../workshops/learning-client";
 
-const sections: [keyof JournalDraft, string][] = [
+export const journalSections: [keyof JournalDraft, string][] = [
   ["went_well", "What went well"], ["difficulty", "Difficulties"], ["discovery", "Discoveries"],
   ["improvement_focus", "Next improvement focus"], ["experiment", "Experiment to try"],
 ];
@@ -56,7 +56,6 @@ export function PracticeWrap({ practice, detail, busy, starting, onAction, onSta
           <Button variant="quiet" disabled={busy} onClick={() => onAction("postpone")}>Save later</Button>
           <Button variant="quiet" disabled={busy} onClick={() => onAction("discard")}>Discard draft</Button>
         </div>
-        {draft && <JournalEditor key={wrap.version} draft={draft} busy={busy} onSave={(value) => onAction("save", { draft: value })} />}
       </>}
       {wrap.stage === "closure" && <>
         <div><h2>Ready to wrap up?</h2>
@@ -75,17 +74,7 @@ export function PracticeWrap({ practice, detail, busy, starting, onAction, onSta
           <h3>Saved journal</h3><p>{journal.reflection}</p>
           {journal.improvement_focus && <p><strong>Next improvement focus</strong> {journal.improvement_focus}</p>}
         </div>)}
-        {journal && <JournalEditor key={wrap.version} draft={draft ?? {
-          went_well: journal.reflection, difficulty: "", discovery: "",
-          improvement_focus: journal.improvement_focus, experiment: "",
-        }} busy={busy} onSave={(value) => onAction("save", { draft: value })} />}
         {wrap.resume_stage && <Button disabled={busy} onClick={() => onAction("resume")}>Return to {wrap.resume_stage}</Button>}
-        <details><summary>Review previous instructions</summary>
-          <ol className="completed-steps">{practice.steps.map((step, index) => <li key={step.id}>
-            <strong>{step.title}</strong> <span className="source-label">· {index < practice.completed_steps ? "Done" : "Unfinished"}</span>
-            <p>{step.instruction}</p>
-          </li>)}</ol>
-        </details>
         <div className="flow-actions">
           <Button variant="primary" disabled={starting} onClick={onStart}>Practise again</Button>
           <Link href="/library" className="back-link">Return to Library</Link>
@@ -96,22 +85,7 @@ export function PracticeWrap({ practice, detail, busy, starting, onAction, onSta
 }
 
 function JournalSummary({ draft }: { draft: JournalDraft }) {
-  return <dl className="journal-summary">{sections.map(([key, label], index) => draft[key] && <div key={key}>
+  return <dl className="journal-summary">{journalSections.map(([key, label], index) => draft[key] && <div key={key}>
     <dt>{label}{index >= 3 && <small>Suggested</small>}</dt><dd>{draft[key]}</dd>
   </div>)}</dl>;
-}
-
-function JournalEditor({ draft, busy, onSave }: { draft: JournalDraft; busy: boolean; onSave: (draft: JournalDraft) => void }) {
-  return <details>
-    <summary>Edit journal</summary>
-    <form className="flow-form" onSubmit={(event) => {
-      event.preventDefault();
-      onSave(Object.fromEntries(new FormData(event.currentTarget)) as JournalDraft);
-    }}>
-      {sections.map(([key, label]) => <Field key={key} label={label}>
-        <textarea name={key} rows={2} maxLength={420} defaultValue={draft[key]} />
-      </Field>)}
-      <Button variant="primary" disabled={busy}>Save edits</Button>
-    </form>
-  </details>;
 }

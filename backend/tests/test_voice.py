@@ -18,8 +18,8 @@ from app.config import Settings
 from app.main import create_app
 from app.modules.instruction.models import Workshop, WorkshopSummary
 from app.modules.learning.wrap import JournalDraft
-from app.voice.answers import Evidence, RecallDecision, candidates, recall_speech, resolve_answer
-from app.voice.reasoning import AdaptedStep, Decision, Diagram, PracticeEvidence, WrapDecision, compose
+from app.modules.voice.answers import Evidence, RecallDecision, candidates, resolve_answer
+from app.modules.voice.reasoning import Decision, Diagram, PracticeEvidence, WrapDecision, compose
 
 ROOT = Path(__file__).resolve().parents[1]
 ORIGIN = {"origin": "http://testserver", "host": "testserver"}
@@ -43,23 +43,21 @@ class VoiceContextTest(unittest.TestCase):
         self.assertEqual(next(iter(ranked)), "swan-head")
         self.assertIn("paper-choice", ranked)
 
-    def test_voice_recall_distinguishes_facts_and_general_guidance(self):
+    def test_typed_recall_distinguishes_facts_and_general_guidance(self):
         name = self.workshop.summary.instructor_name
         decision = RecallDecision(
             language="en", policy="speak", grounded_answer=f"{name} taught the workshop.",
             evidence=[], supplementary_advice="", clarification="", fact_ids=["instructor_name"],
         )
         answer = resolve_answer(decision, self.workshop, {})
-        self.assertEqual(recall_speech(decision, answer), f"{name} taught the workshop.")
+        self.assertEqual(answer["text"], f"{name} taught the workshop.")
         self.assertEqual(answer["citations"], [])
 
         decision.grounded_answer = "Someone else taught the workshop."
         decision.supplementary_advice = "Try a spare sheet first."
         answer = resolve_answer(decision, self.workshop, {})
         self.assertFalse(answer["grounded"])
-        self.assertEqual(recall_speech(decision, answer), "Here’s a general suggestion. Try a spare sheet first.")
-        decision.asks_about_workshop = True
-        self.assertIn(answer["text"], recall_speech(decision, answer))
+        self.assertEqual(answer["supplementary"], "Try a spare sheet first.")
 
     def test_recall_expansion_can_match_a_spoken_variant(self):
         items = [
@@ -76,7 +74,7 @@ class VoiceContextTest(unittest.TestCase):
             about_afterclass="I matched your question against the saved workshop notes.",
         )
         answer = resolve_answer(decision, self.workshop, {})
-        self.assertEqual(recall_speech(decision, answer), decision.about_afterclass)
+        self.assertEqual(answer["text"], decision.about_afterclass)
         self.assertEqual(answer["citations"], [])
         self.assertFalse(answer["grounded"])
 
@@ -126,10 +124,10 @@ class VoiceCheckpointTest(unittest.TestCase):
             with patch("sys.argv", ["seed"]):
                 main()
 
-    def client(self, pipeline="off"):
+    def client(self, pipeline="off", *, inspect=False):
         with patch.dict(os.environ, {
-            "VOICE_PIPELINE": pipeline, "OPENAI_API_KEY": "test-openai", "SARVAM_API_KEY": "test-sarvam",
-            "APP_ENV": "production", "VOICE_INSPECT": "1",
+            "VOICE_PIPELINE": pipeline, "OPENAI_API_KEY": "test-openai",
+            "APP_ENV": "development" if inspect else "production", "VOICE_INSPECT": "1",
         }):
             return TestClient(create_app(Settings(self.url, self.seed)))
 
@@ -154,11 +152,12 @@ class VoiceCheckpointTest(unittest.TestCase):
 
     def test_practice_saves_multiple_observations_and_validates_claim_citations(self):
         text = "The corners are off. The paper keeps slipping."
-        asr = ProviderSocket([
-            {"event": "session.begin"},
-            {"event": "transcript.final", "utterance_idx": 0, "text": text},
+        live = ProviderSocket([
+            {"type": "session.input_transcript.delta", "event_id": "utterance", "delta": text,
+             "start_ms": 0, "end_ms": 500},
+            {"type": "session.delegation.created", "event_id": "task", "offset_ms": 600,
+             "delegation": {"target": "client", "id": "item_citations"}},
         ])
-        tts = ProviderSocket([{"type": "event", "data": {"event_type": "final"}}])
 
         async def decide(_model, _contract, _prompts, context, _inspect):
             sources = {source["id"]: source for source in context["sources"]}
@@ -178,89 +177,31 @@ class VoiceCheckpointTest(unittest.TestCase):
                 ],
             )
 
-        with self.client("b4") as client:
+        with self.client("b3") as client:
             practice = self.start_practice(client)
             path = f"/api/v1/learning/practices/{practice['id']}"
             with (
-                patch("app.voice.b4.Sarvam.socket", return_value=asr),
-                patch("app.voice.b4.Sarvam.open_tts", new=AsyncMock(return_value=tts)),
-                patch("app.voice.reasoning.OpenAI.structured", side_effect=decide),
+                patch("app.modules.voice.api.offer", new=AsyncMock(return_value=("live_1", "v=0\nanswer"))),
+                patch("openai.lib._websocket._WebSocketConnect", new=AsyncMock(return_value=live)),
+                patch("app.modules.voice.reasoning.OpenAI.structured", side_effect=decide),
                 client.websocket_connect(
                     f"/api/v1/voice/socket?workshop=paper-folding&practice={practice['id']}", headers=ORIGIN,
                 ) as socket,
             ):
-                events = [socket.receive_json() for _ in range(5)]
-                self.assertEqual(events[-2]["type"], "guidance")
-                self.assertEqual([item["claim"] for item in events[-2]["citations"]],
+                socket.send_json({"type": "offer", "sdp": "v=0\noffer"})
+                for _ in range(10):
+                    event = socket.receive_json()
+                    if event["type"] == "guidance":
+                        break
+                self.assertEqual(event["type"], "guidance")
+                self.assertEqual([item["claim"] for item in event["citations"]],
                                  ["Align the tips first.", "Press lightly before firming the crease."])
                 socket.send_json({"type": "end"})
+                client.portal.call(asyncio.sleep, 0.03)
             client.post(f"{path}/transition", json={"action": "finish-early", "version": practice["version"]})
             observations = client.get(f"{path}/reflection").json()["observations"]
             self.assertCountEqual([item["text"] for item in observations],
                                   ["The corners are off", "The paper keeps slipping"])
-
-    def test_b4_commits_then_streams_and_saves_diagram(self):
-        asr = ProviderSocket([
-            {"event": "session.begin"},
-            {"event": "vad.speech_start", "utterance_idx": 0},
-            {"event": "vad.speech_end", "utterance_idx": 0},
-            {"event": "transcript.final", "utterance_idx": 0, "text": "I finished this fold."},
-        ])
-        tts = ProviderSocket([{"type": "audio", "data": {"audio": "AAA="}},
-                              {"type": "event", "data": {"event_type": "final"}}])
-        with self.client("b4") as client:
-            practice = self.start_practice(client)
-            path = f"/api/v1/voice/socket?workshop=paper-folding&practice={practice['id']}&inspect=1"
-            with (
-                patch("app.voice.b4.Sarvam.socket", return_value=asr),
-                patch("app.voice.b4.Sarvam.open_tts", new=AsyncMock(return_value=tts)),
-                patch("app.voice.reasoning.OpenAI.structured", side_effect=self.decide),
-                client.websocket_connect(path, headers=ORIGIN) as websocket,
-            ):
-                names = ["ready", "audio_stop", "speech_end", "caption", "practice", "guidance", "audio", "audio_end"]
-                events = [websocket.receive_json() for _ in names]
-                self.assertEqual([event["type"] for event in events], names)
-                self.assertEqual(events[4]["practice"]["completed_steps"], 1)
-                self.assertEqual(tts.sent[1]["data"]["text"], "Line up the corners before you press the crease.")
-                websocket.send_json({"type": "visual", "step_id": practice["steps"][1]["id"],
-                                     "plan_revision": 1, "generate": True})
-                visual = websocket.receive_json()
-                self.assertEqual(visual["type"], "visual")
-                self.assertEqual(visual["alt"], "Diagonal crease")
-                websocket.send_json({"type": "end"})
-            url = f"/api/v1/voice/practices/{practice['id']}/visual?revision=1&step={practice['steps'][1]['id']}"
-            self.assertEqual(client.get(url).json()["alt"], "Diagonal crease")
-        with self.client() as other:
-            other.post("/api/v1/learning/identity")
-            self.assertEqual(other.get(url).status_code, 404)
-
-    def test_b4_cancels_playback_on_new_speech_without_rolling_back(self):
-        asr = ProviderSocket([
-            {"event": "session.begin"},
-            {"event": "transcript.final", "utterance_idx": 0, "text": "I finished this fold."},
-        ])
-        # This stream stays open after the first chunk so a learner can interrupt it.
-        tts = ProviderSocket([{"type": "audio", "data": {"audio": "AAA="}}])
-        tts.close = AsyncMock()
-        with self.client("b4") as client:
-            practice = self.start_practice(client)
-            path = f"/api/v1/voice/socket?workshop=paper-folding&practice={practice['id']}"
-            with (
-                patch("app.voice.b4.Sarvam.socket", return_value=asr),
-                patch("app.voice.b4.Sarvam.open_tts", new=AsyncMock(return_value=tts)),
-                patch("app.voice.reasoning.OpenAI.structured", side_effect=self.decide),
-                client.websocket_connect(path, headers=ORIGIN) as websocket,
-            ):
-                events = [websocket.receive_json() for _ in range(6)]
-                self.assertEqual(events[-1]["type"], "audio")
-                client.portal.call(asr.events.put_nowait, {"event": "vad.speech_start", "utterance_idx": 1})
-                interrupt = websocket.receive_json()
-                self.assertEqual(interrupt["type"], "audio_stop")
-                self.assertGreater(interrupt["generation"], events[-1]["generation"])
-                state = client.get(f"/api/v1/learning/practices/{practice['id']}").json()
-                self.assertEqual(state["practice"]["completed_steps"], 1)
-                websocket.send_json({"type": "end"})
-            tts.close.assert_awaited_once()
 
     def test_b3_delivers_matched_commentary_without_waiting_on_the_player(self):
         commentary_sent = threading.Event()
@@ -283,9 +224,9 @@ class VoiceCheckpointTest(unittest.TestCase):
             practice = self.start_practice(client)
             path = f"/api/v1/voice/socket?workshop=paper-folding&practice={practice['id']}"
             with (
-                patch("app.voice.api.offer", new=AsyncMock(return_value=("live_1", "v=0\nanswer"))) as offer,
+                patch("app.modules.voice.api.offer", new=AsyncMock(return_value=("live_1", "v=0\nanswer"))) as offer,
                 patch("openai.lib._websocket._WebSocketConnect", new=AsyncMock(return_value=live)),
-                patch("app.voice.reasoning.OpenAI.structured", side_effect=self.decide),
+                patch("app.modules.voice.reasoning.OpenAI.structured", side_effect=self.decide),
                 self.assertLogs("uvicorn.error.afterclass.b3", level="INFO") as logs,
                 client.websocket_connect(path, headers=ORIGIN) as websocket,
             ):
@@ -346,6 +287,95 @@ class VoiceCheckpointTest(unittest.TestCase):
             self.assertIn("stage=browser_first_audio", trace)
             self.assertNotIn("Align the corners.", trace)
 
+    def test_b3_inspected_session_correlates_transcript_and_reply(self):
+        spoken_text = "Line up the corners before you press the crease."
+
+        class TraceLive(ProviderSocket):
+            async def send(self, raw):
+                event = json.loads(raw)
+                self.sent.append(event)
+                if event["type"] == "session.commentary.append":
+                    reply = event["event_id"]
+                    self.events.put_nowait({"type": "session.commentary.appended", "client_event_id": reply})
+                    self.events.put_nowait({
+                        "type": "session.output_transcript.delta", "delta": spoken_text,
+                        "event_id": "matched", "client_event_id": reply,
+                    })
+
+        live = TraceLive([
+            {"type": "session.input_transcript.delta", "event_id": "utterance",
+             "delta": "I finished this fold.", "start_ms": 0, "end_ms": 750},
+            {"type": "session.delegation.created", "event_id": "handoff", "offset_ms": 800,
+             "delegation": {"target": "client", "id": "item_trace"}},
+        ])
+        async def decide(model, contract, prompts, context, inspect):
+            decision = await self.decide(model, contract, prompts, context, inspect)
+            await inspect({"stage": "invocation", "operation": contract.__name__, "validated": decision.model_dump()})
+            return decision
+
+        with self.client("b3", inspect=True) as client:
+            practice = self.start_practice(client)
+            path = f"/api/v1/voice/socket?workshop=paper-folding&practice={practice['id']}&inspect=1"
+            with (
+                patch("app.modules.voice.api.offer", new=AsyncMock(return_value=("live_1", "v=0\nanswer"))),
+                patch("openai.lib._websocket._WebSocketConnect", new=AsyncMock(return_value=live)),
+                patch("app.modules.voice.reasoning.OpenAI.structured", side_effect=decide),
+                self.assertLogs("uvicorn.error.afterclass.b3", level="INFO") as logs,
+                client.websocket_connect(path, headers=ORIGIN) as socket,
+            ):
+                socket.send_json({"type": "offer", "sdp": "v=0\noffer"})
+                socket.send_json({"type": "native_capture_ready", "mic_requested_ms": 12,
+                                  "mic_ms": 120, "mic_permission": "granted", "ice_result": "complete"})
+                received = []
+                for _ in range(30):
+                    event = socket.receive_json()
+                    if event["type"] == "voice_diagnostics":
+                        received.extend(event["events"])
+                    if event["type"] == "native_audio":
+                        socket.send_json({"type": "native_playback", "stage": "first_audio",
+                                          "reply_id": event["reply_id"], "browser_ms": 1700})
+                        client.portal.call(asyncio.sleep, 0.20)
+                        socket.send_json({"type": "end"})
+                    if event["type"] == "ended":
+                        break
+                stages = {event["stage"]: event for event in received}
+                self.assertEqual(stages["browser_capture_ready"]["mic_requested_ms"], 12)
+                self.assertEqual(stages["assembled_transcript"]["text"], "I finished this fold.")
+                self.assertGreaterEqual(stages["transcript_settled"]["last_to_settle_ms"], 700)
+                self.assertEqual(stages["luna_proposal"]["speech"], spoken_text)
+                self.assertEqual(stages["coach_text_selected"]["approved_speech"], spoken_text)
+                self.assertEqual(stages["output_text"]["route"], "matched_reply")
+                self.assertEqual(stages["output_text"]["delta"], spoken_text)
+                self.assertEqual(stages["commentary_text"]["reply"], stages["browser_first_audio"]["reply"])
+                self.assertEqual(stages["browser_first_audio"]["browser_ms"], 1700)
+            self.assertNotIn(spoken_text, "\n".join(logs.output))
+
+    def test_b3_reconnect_reloads_committed_step(self):
+        offers = AsyncMock(return_value=("live_1", "v=0\nanswer"))
+        with self.client("b3") as client, patch("app.modules.voice.api.offer", new=offers):
+            practice = self.start_practice(client)
+            path = f"/api/v1/learning/practices/{practice['id']}"
+            voice_path = f"/api/v1/voice/socket?workshop=paper-folding&practice={practice['id']}"
+            for reconnect in (False, True):
+                if reconnect:
+                    practice = client.post(f"{path}/complete-step", json={
+                        "version": practice["version"], "step_id": practice["steps"][0]["id"],
+                    }).json()
+                with (
+                    patch("openai.lib._websocket._WebSocketConnect",
+                          new=AsyncMock(return_value=ProviderSocket([]))),
+                    client.websocket_connect(voice_path, headers=ORIGIN) as socket,
+                ):
+                    socket.send_json({"type": "offer", "sdp": "v=0\noffer"})
+                    self.assertEqual(socket.receive_json()["type"], "answer")
+                    self.assertEqual(socket.receive_json()["type"], "ready")
+                    startup = offers.await_args.kwargs["practice_input"][0]["content"][0]["text"]
+                    state = json.loads(startup.split("\n", 1)[1])["practice_state"]
+                    self.assertEqual(state["version"], practice["version"])
+                    socket.send_json({"type": "end"})
+                    self.assertEqual(socket.receive_json()["type"], "ended")
+            self.assertEqual(client.get(path).json()["practice"]["completed_steps"], 1)
+
     def test_b3_checklist_and_silent_handoff(self):
         live = ProviderSocket([
             {"type": "session.input_transcript.delta", "event_id": "first", "delta": "One moment",
@@ -360,9 +390,9 @@ class VoiceCheckpointTest(unittest.TestCase):
             decision = Decision(language="en", policy="silent", command="none", mode=None,
                                 speech="", card="", diagram=False)
             with (
-                patch("app.voice.api.offer", new=AsyncMock(return_value=("live_1", "v=0\nanswer"))) as offer,
+                patch("app.modules.voice.api.offer", new=AsyncMock(return_value=("live_1", "v=0\nanswer"))) as offer,
                 patch("openai.lib._websocket._WebSocketConnect", new=AsyncMock(return_value=live)),
-                patch("app.voice.reasoning.OpenAI.structured", return_value=decision) as reason,
+                patch("app.modules.voice.reasoning.OpenAI.structured", return_value=decision) as reason,
                 client.websocket_connect(
                     f"/api/v1/voice/socket?workshop=paper-folding&practice={practice['id']}", headers=ORIGIN,
                 ) as socket,
@@ -396,10 +426,10 @@ class VoiceCheckpointTest(unittest.TestCase):
                 decision = Decision(language="en", policy="speak", command="none", mode=None, speech="Great!",
                                     card="", diagram=False)
                 with (
-                    patch("app.voice.api.offer", new=AsyncMock(return_value=("live_1", "v=0\nanswer"))),
-                    patch("app.voice.b3.DELEGATION_WAIT_SECONDS", 0),
+                    patch("app.modules.voice.api.offer", new=AsyncMock(return_value=("live_1", "v=0\nanswer"))),
+                    patch("app.modules.voice.b3.DELEGATION_WAIT_SECONDS", 0),
                     patch("openai.lib._websocket._WebSocketConnect", new=AsyncMock(return_value=live)),
-                    patch("app.voice.reasoning.OpenAI.structured", return_value=decision),
+                    patch("app.modules.voice.reasoning.OpenAI.structured", return_value=decision),
                     client.websocket_connect(
                         f"/api/v1/voice/socket?workshop=paper-folding&practice={practice['id']}", headers=ORIGIN,
                     ) as socket,
@@ -428,9 +458,9 @@ class VoiceCheckpointTest(unittest.TestCase):
         ])
         with (
             self.client("b3") as client,
-            patch("app.voice.api.offer", new=AsyncMock(return_value=("live_1", "v=0\nanswer"))) as offer,
+            patch("app.modules.voice.api.offer", new=AsyncMock(return_value=("live_1", "v=0\nanswer"))) as offer,
             patch("openai.lib._websocket._WebSocketConnect", new=AsyncMock(return_value=live)),
-            patch("app.voice.reasoning.OpenAI.structured", side_effect=AssertionError("Q&A must stay in Live")) as luna,
+            patch("app.modules.voice.reasoning.OpenAI.structured", side_effect=AssertionError("Q&A must stay in Live")) as luna,
         ):
             client.post("/api/v1/learning/identity")
             with client.websocket_connect("/api/v1/voice/socket?workshop=pour-over", headers=ORIGIN) as socket:
@@ -456,7 +486,7 @@ class VoiceCheckpointTest(unittest.TestCase):
             saved = client.get("/api/v1/learning/workshops/pour-over").json()["recall"]
             self.assertEqual(saved, [exchange])
 
-    def test_typed_and_voice_recall_share_answer_and_source_validation(self):
+    def test_typed_recall_validates_sources(self):
         contexts = []
 
         async def answer(_model, contract, _prompts, context, _inspect):
@@ -470,7 +500,7 @@ class VoiceCheckpointTest(unittest.TestCase):
                 supplementary_advice="Try a spare sheet first." if invalid else "", clarification="",
             )
 
-        with self.client("b4") as client, patch("app.voice.reasoning.OpenAI.structured", side_effect=answer):
+        with self.client("b3") as client, patch("app.modules.voice.reasoning.OpenAI.structured", side_effect=answer):
             client.post("/api/v1/learning/identity")
             base = "/api/v1/learning/workshops/paper-folding"
             first = client.post(f"{base}/recall", json={"question": "How do I keep the corners from drifting?"}).json()
@@ -485,27 +515,7 @@ class VoiceCheckpointTest(unittest.TestCase):
             self.assertEqual(contexts[1]["recent"], [])
             self.assertEqual(gap["parent_id"], first["id"])
             self.assertEqual([turn["learner"] for turn in contexts[2]["recent"]], [first["question"]])
-            asr = ProviderSocket([
-                {"event": "session.begin"},
-                {"event": "transcript.final", "utterance_idx": 0, "text": "Could you explain that fold?"},
-            ])
-            tts = ProviderSocket([{"type": "audio", "data": {"audio": "AAA="}},
-                                  {"type": "event", "data": {"event_type": "final"}}])
-            with (
-                patch("app.voice.b4.Sarvam.socket", return_value=asr),
-                patch("app.voice.b4.Sarvam.open_tts", new=AsyncMock(return_value=tts)),
-                client.websocket_connect(f"/api/v1/voice/socket?workshop=paper-folding&parent={gap['id']}",
-                                         headers=ORIGIN) as socket,
-            ):
-                events = [socket.receive_json() for _ in range(7)]
-                self.assertEqual(events[3]["type"], "recall")
-                self.assertEqual(events[3]["exchange"]["parent_id"], gap["id"])
-                self.assertEqual(events[4]["type"], "guidance")
-                self.assertTrue(events[4]["citations"])
-                self.assertEqual(tts.sent[1]["data"]["text"], first["answer"]["text"])
-                socket.send_json({"type": "end"})
-            self.assertEqual([context["interaction"] for context in contexts], ["typed", "typed", "typed", "voice"])
-            self.assertEqual([turn["learner"] for turn in contexts[3]["recent"]], [first["question"], gap["question"]])
+            self.assertEqual([context["interaction"] for context in contexts], ["typed"] * 3)
             self.assertIsNone(unrelated["parent_id"])
 
     def test_automatic_diagram_prefetch_deduplicates_and_survives_restart(self):
@@ -522,7 +532,7 @@ class VoiceCheckpointTest(unittest.TestCase):
             return Diagram(svg='<svg viewBox="0 0 20 20"><line x1="0" y1="0" x2="20" y2="20"/></svg>',
                            alt=f"Diagram for {calls[-1]}")
 
-        with self.client() as client, patch("app.voice.reasoning.OpenAI.structured", side_effect=draw):
+        with self.client() as client, patch("app.modules.voice.reasoning.OpenAI.structured", side_effect=draw):
             practice = self.start_practice(client)
             cookie = client.cookies["afterclass_learner"]
             first, second, third = [step["id"] for step in practice["steps"][:3]]
@@ -562,7 +572,7 @@ class VoiceCheckpointTest(unittest.TestCase):
             return Diagram(svg='<svg viewBox="0 0 20 20"><line x1="0" y1="0" x2="20" y2="20"/></svg>',
                            alt=context["step"]["instruction"])
 
-        with self.client() as client, patch("app.voice.reasoning.OpenAI.structured", side_effect=draw):
+        with self.client() as client, patch("app.modules.voice.reasoning.OpenAI.structured", side_effect=draw):
             practice = self.start_practice(client)
             first = practice["steps"][0]["id"]
             url = f"/api/v1/voice/practices/{practice['id']}/visual"
@@ -584,86 +594,9 @@ class VoiceCheckpointTest(unittest.TestCase):
             self.assertEqual(client.get(updated).json()["visual"]["alt"], revised[0]["instruction"])
             self.assertEqual(client.get(current).json()["status"], "stale")
 
-    def test_b4_carries_an_unhandled_fragment_forward_without_replaying_progress(self):
-        started = threading.Event()
-        release_first = asyncio.Event()
-        contexts = []
 
-        async def preview(_model, _contract, _prompts, context, _inspect):
-            contexts.append(context)
-            if len(contexts) == 1:
-                started.set()
-                await release_first.wait()
-            return Decision(language="en", policy="speak", command="none", mode="understanding",
-                            speech="The following step brings the edges to the centre.",
-                            card="", diagram=False)
 
-        asr = ProviderSocket([{"event": "session.begin"},
-                              {"event": "transcript.final", "utterance_idx": 0, "text": "The tips are uneven"}])
-        tts = ProviderSocket([{"type": "audio", "data": {"audio": "AAA="}},
-                              {"type": "event", "data": {"event_type": "final"}}])
-        with self.client("b4") as client:
-            practice = self.start_practice(client)
-            path = f"/api/v1/voice/socket?workshop=paper-folding&practice={practice['id']}"
-            with (
-                patch("app.voice.b4.Sarvam.socket", return_value=asr),
-                patch("app.voice.b4.Sarvam.open_tts", new=AsyncMock(return_value=tts)),
-                patch("app.voice.reasoning.OpenAI.structured", side_effect=preview),
-                client.websocket_connect(path, headers=ORIGIN) as socket,
-            ):
-                self.assertEqual([socket.receive_json()["type"] for _ in range(3)], ["ready", "audio_stop", "caption"])
-                self.assertTrue(started.wait(2))
-                client.portal.call(asr.events.put_nowait, {
-                    "event": "transcript.final", "utterance_idx": 1, "text": "What comes next?", "language": "en-IN",
-                })
-                self.assertEqual([socket.receive_json()["type"] for _ in range(5)],
-                                 ["audio_stop", "caption", "guidance", "audio", "audio_end"])
-                self.assertEqual(contexts[-1]["utterance"], "The tips are uneven\nWhat comes next?")
-                self.assertEqual(contexts[-1]["recognition_language_hint"], "en-IN")
-                self.assertTrue(contexts[-1]["practice"]["upcoming_steps"])
-                self.assertEqual(client.get(f"/api/v1/learning/practices/{practice['id']}").json()["practice"]["completed_steps"], 0)
-                client.portal.call(release_first.set)
-                socket.send_json({"type": "end"})
-
-    def test_spoken_revision_preserves_completed_work_and_rejects_a_mismatched_cue(self):
-        async def revise(_model, _contract, _prompts, context, _inspect):
-            snapshot = context["practice"]
-            pending_steps = [snapshot["current_step"], *snapshot["upcoming_steps"]]
-            steps = [AdaptedStep.model_validate(item) for item in pending_steps]
-            steps[0].instruction = "Align the tips first. Then press the centre crease."
-            return Decision(language="en", policy="speak", command="revise", mode="adaptation",
-                            speech="Do the finished step again.", cue_step_id=snapshot["completed_steps"][0]["id"],
-                            card="", diagram=False, revision_steps=steps,
-                            revision_reason="Adjust the folding cue.")
-
-        asr = ProviderSocket([{"event": "session.begin"}, {"event": "transcript.final", "utterance_idx": 0,
-                             "text": "Can we change this step so I align the tips first?"}])
-        tts = ProviderSocket([{"type": "audio", "data": {"audio": "AAA="}},
-                              {"type": "event", "data": {"event_type": "final"}}])
-        with self.client("b4") as client:
-            practice = self.start_practice(client)
-            resource = f"/api/v1/learning/practices/{practice['id']}"
-            client.post(f"{resource}/complete-step", json={
-                "version": practice["version"], "step_id": practice["steps"][0]["id"],
-            }).raise_for_status()
-            path = f"/api/v1/voice/socket?workshop=paper-folding&practice={practice['id']}"
-            with (
-                patch("app.voice.b4.Sarvam.socket", return_value=asr),
-                patch("app.voice.b4.Sarvam.open_tts", new=AsyncMock(return_value=tts)),
-                patch("app.voice.reasoning.OpenAI.structured", side_effect=revise),
-                client.websocket_connect(path, headers=ORIGIN) as socket,
-            ):
-                events = [socket.receive_json() for _ in range(7)]
-                self.assertEqual(events[3]["type"], "practice")
-                self.assertEqual(events[3]["practice"]["completed_steps"], 1)
-                self.assertEqual(events[3]["practice"]["plan_revision"], 2)
-                self.assertEqual(events[3]["practice"]["steps"][0], practice["steps"][0])
-                self.assertIn("Align the tips first.", tts.sent[1]["data"]["text"])
-                self.assertNotIn("Do the finished step again.", tts.sent[1]["data"]["text"])
-                socket.send_json({"type": "end"})
-            self.assertEqual(client.get(resource).json()["plan_history"][0]["revision"], 1)
-
-    def test_both_pipelines_reflect_save_and_close_after_playback(self):
+    def test_b3_reflect_save_and_close_after_playback(self):
         async def decide(_model, contract, _prompts, context, _inspect):
             if contract is Decision:
                 return Decision(language="en", policy="speak", command="complete", mode="imitation",
@@ -696,119 +629,95 @@ class VoiceCheckpointTest(unittest.TestCase):
                     return event
             self.fail(f"Did not receive {target}")
 
-        for pipeline in ("b4", "b3"):
-            with self.subTest(pipeline=pipeline), self.client(pipeline) as client:
-                practice = self.start_practice(client)
-                resource = f"/api/v1/learning/practices/{practice['id']}"
-                for step in practice["steps"][:-1]:
-                    practice = client.post(f"{resource}/complete-step", json={
-                        "version": practice["version"], "step_id": step["id"],
-                    }).json()
-                provider = ProviderSocket([{"event": "session.begin"}] if pipeline == "b4" else [])
-                counter = 0
+        with self.client("b3") as client:
+            practice = self.start_practice(client)
+            resource = f"/api/v1/learning/practices/{practice['id']}"
+            for step in practice["steps"][:-1]:
+                practice = client.post(f"{resource}/complete-step", json={
+                    "version": practice["version"], "step_id": step["id"],
+                }).json()
+            provider = ProviderSocket([])
+            counter = 0
 
-                def speech(text):
-                    nonlocal counter
-                    counter += 1
-                    event = ({"event": "transcript.final", "utterance_idx": counter, "text": text}
-                             if pipeline == "b4" else {"type": "session.input_transcript.delta", "delta": text,
-                             "start_ms": counter * 1000, "end_ms": counter * 1000 + 500, "event_id": str(counter)})
-                    client.portal.call(provider.events.put_nowait, event)
+            def speech(text):
+                nonlocal counter
+                counter += 1
+                event = ({"type": "session.input_transcript.delta", "delta": text,
+                         "start_ms": counter * 1000, "end_ms": counter * 1000 + 500, "event_id": str(counter)})
+                client.portal.call(provider.events.put_nowait, event)
 
-                with ExitStack() as stack:
-                    stack.enter_context(patch("app.voice.reasoning.OpenAI.structured", side_effect=decide))
-                    if pipeline == "b4":
-                        stack.enter_context(patch("app.voice.b4.Sarvam.socket", return_value=provider))
-                        stack.enter_context(patch("app.voice.b4.Sarvam.open_tts", new=AsyncMock(side_effect=lambda: ProviderSocket([
-                            {"type": "audio", "data": {"audio": "AAA="}},
-                            {"type": "event", "data": {"event_type": "final"}},
-                        ]))))
-                    else:
-                        stack.enter_context(patch("app.voice.api.offer", new=AsyncMock(return_value=("live_1", "v=0\nanswer"))))
-                        stack.enter_context(patch("openai.lib._websocket._WebSocketConnect", new=AsyncMock(return_value=provider)))
+            with ExitStack() as stack:
+                stack.enter_context(patch("app.modules.voice.reasoning.OpenAI.structured", side_effect=decide))
+                stack.enter_context(patch("app.modules.voice.api.offer", new=AsyncMock(return_value=("live_1", "v=0\nanswer"))))
+                stack.enter_context(patch("openai.lib._websocket._WebSocketConnect", new=AsyncMock(return_value=provider)))
 
-                    socket = stack.enter_context(client.websocket_connect(
-                        f"/api/v1/voice/socket?workshop=paper-folding&practice={practice['id']}", headers=ORIGIN,
-                    ))
-                    if pipeline == "b3":
-                        socket.send_json({"type": "offer", "sdp": "v=0\noffer"})
-                    next_event(socket, "ready")
-                    def finish_spoken_turn():
-                        if pipeline == "b4":
-                            next_event(socket, "audio_end")
-                        else:
-                            event = next_event(socket, "native_audio")
-                            socket.send_json({"type": "native_playback", "stage": "media_playing", "reply_id": event["reply_id"]})
-                            return event
-
-                    speech("I finished the last fold.")
-                    completed = next_event(socket, "practice")["practice"]
-                    self.assertEqual(completed["status"], "completed")
-                    reflection = next_event(socket, "wrap")
-                    self.assertEqual(reflection["wrap"]["stage"], "reflection")
-                    self.assertIn("reflect", next_event(socket, "guidance")["text"])
-                    finish_spoken_turn()
-
-                    speech("That was a different question.")
-                    repeated = next_event(socket, "wrap")["wrap"]
-                    self.assertEqual(repeated, reflection["wrap"])
-                    self.assertEqual(next_event(socket, "guidance")["text"], repeated["question"])
-                    repeated_audio = finish_spoken_turn()
-                    if pipeline == "b3":
-                        self.assertEqual(repeated_audio["text"], repeated["question"])
-
-                    speech("The edges lined up.")
-                    if pipeline == "b3":
-                        client.portal.call(provider.events.put_nowait, {
-                            "type": "session.output_transcript.delta", "event_id": "review-ack", "delta": "Okay.",
-                            "start_ms": counter * 1000 + 600, "end_ms": counter * 1000 + 800,
-                        })
-                    journal = next_event(socket, "wrap")
-                    self.assertEqual(journal["wrap"]["stage"], "journal")
-                    self.assertIsNone(journal["journal"])
-                    journal_audio = finish_spoken_turn()
-                    if pipeline == "b3":
-                        client.portal.call(asyncio.sleep, 0.02)
-                        sent = next(i for i, event in enumerate(provider.sent)
-                                    if event.get("event_id") == journal_audio["reply_id"])
-                        review = json.loads(provider.sent[sent - 1]["content"].split("\n", 1)[1])["review"]
-                        self.assertEqual(review["stage"], "journal")
-                        self.assertEqual(review["version"], journal["wrap"]["version"])
-
-                    speech("Let's wrap up.")
-                    self.assertEqual(next_event(socket, "wrap")["wrap"]["stage"], "journal")
-                    self.assertIn("discard", next_event(socket, "guidance")["text"])
-                    finish_spoken_turn()
-
-                    speech("Yes, save it.")
-                    saved = next_event(socket, "wrap")
-                    self.assertEqual(saved["wrap"]["stage"], "closure")
-                    self.assertEqual(saved["journal"]["summary"]["went_well"], "The edges lined up.")
-                    finish_spoken_turn()
-
-                    speech("Anything to keep in mind next time?")
-                    next_event(socket, "wrap")
-                    self.assertIn("shall we close", next_event(socket, "guidance")["text"])
-                    finish_spoken_turn()
-
-                    speech("Haan, bas ho gaya.")
-                    self.assertEqual(next_event(socket, "wrap")["wrap"]["stage"], "closed")
-                    self.assertIn("Agli practice", next_event(socket, "closing")["text"])
-                    if pipeline == "b3":
-                        finish_spoken_turn()
-                    next_event(socket, "farewell_end")
-                    socket.send_json({"type": "playback_done"})
-                    next_event(socket, "ended")
-                    with self.assertRaises(WebSocketDisconnect):
-                        socket.receive_json()
-                    client.portal.call(asyncio.sleep, 0.02)
-                persisted = client.get(f"{resource}/reflection").json()
-                self.assertEqual(persisted["wrap"]["stage"], "closed")
-                duplicate = client.post(f"{resource}/reflection", json={"action": "close", "version": 0})
-                self.assertEqual(duplicate.json(), persisted)
-                repeat = client.post("/api/v1/learning/workshops/paper-folding/practices",
-                                     json={"activity_id": "fold-a-kite-base"}).json()
-                self.assertEqual(repeat["focus"], "Check the tips before pressing.")
+                socket = stack.enter_context(client.websocket_connect(
+                    f"/api/v1/voice/socket?workshop=paper-folding&practice={practice['id']}", headers=ORIGIN,
+                ))
+                socket.send_json({"type": "offer", "sdp": "v=0\noffer"})
+                next_event(socket, "ready")
+                def finish_spoken_turn():
+                    event = next_event(socket, "native_audio")
+                    socket.send_json({"type": "native_playback", "stage": "media_playing", "reply_id": event["reply_id"]})
+                    return event
+                speech("I finished the last fold.")
+                completed = next_event(socket, "practice")["practice"]
+                self.assertEqual(completed["status"], "completed")
+                reflection = next_event(socket, "wrap")
+                self.assertEqual(reflection["wrap"]["stage"], "reflection")
+                self.assertIn("reflect", next_event(socket, "guidance")["text"])
+                finish_spoken_turn()
+                speech("That was a different question.")
+                repeated = next_event(socket, "wrap")["wrap"]
+                self.assertEqual(repeated, reflection["wrap"])
+                self.assertEqual(next_event(socket, "guidance")["text"], repeated["question"])
+                repeated_audio = finish_spoken_turn()
+                self.assertEqual(repeated_audio["text"], repeated["question"])
+                speech("The edges lined up.")
+                client.portal.call(provider.events.put_nowait, {
+                    "type": "session.output_transcript.delta", "event_id": "review-ack", "delta": "Okay.",
+                    "start_ms": counter * 1000 + 600, "end_ms": counter * 1000 + 800,
+                })
+                journal = next_event(socket, "wrap")
+                self.assertEqual(journal["wrap"]["stage"], "journal")
+                self.assertIsNone(journal["journal"])
+                journal_audio = finish_spoken_turn()
+                client.portal.call(asyncio.sleep, 0.02)
+                sent = next(i for i, event in enumerate(provider.sent)
+                            if event.get("event_id") == journal_audio["reply_id"])
+                review = json.loads(provider.sent[sent - 1]["content"].split("\n", 1)[1])["review"]
+                self.assertEqual(review["stage"], "journal")
+                self.assertEqual(review["version"], journal["wrap"]["version"])
+                speech("Let's wrap up.")
+                self.assertEqual(next_event(socket, "wrap")["wrap"]["stage"], "journal")
+                self.assertIn("discard", next_event(socket, "guidance")["text"])
+                finish_spoken_turn()
+                speech("Yes, save it.")
+                saved = next_event(socket, "wrap")
+                self.assertEqual(saved["wrap"]["stage"], "closure")
+                self.assertEqual(saved["journal"]["summary"]["went_well"], "The edges lined up.")
+                finish_spoken_turn()
+                speech("Anything to keep in mind next time?")
+                next_event(socket, "wrap")
+                self.assertIn("shall we close", next_event(socket, "guidance")["text"])
+                finish_spoken_turn()
+                speech("Haan, bas ho gaya.")
+                self.assertEqual(next_event(socket, "wrap")["wrap"]["stage"], "closed")
+                self.assertIn("Agli practice", next_event(socket, "closing")["text"])
+                finish_spoken_turn()
+                next_event(socket, "farewell_end")
+                socket.send_json({"type": "playback_done"})
+                next_event(socket, "ended")
+                with self.assertRaises(WebSocketDisconnect):
+                    socket.receive_json()
+                client.portal.call(asyncio.sleep, 0.02)
+            persisted = client.get(f"{resource}/reflection").json()
+            self.assertEqual(persisted["wrap"]["stage"], "closed")
+            duplicate = client.post(f"{resource}/reflection", json={"action": "close", "version": 0})
+            self.assertEqual(duplicate.json(), persisted)
+            repeat = client.post("/api/v1/learning/workshops/paper-folding/practices",
+                                 json={"activity_id": "fold-a-kite-base"}).json()
+            self.assertEqual(repeat["focus"], "Check the tips before pressing.")
 
     def test_new_pour_over_attempt_has_six_steps_and_tastes_in_reflection(self):
         with self.client() as client:
@@ -827,32 +736,6 @@ class VoiceCheckpointTest(unittest.TestCase):
             self.assertEqual(reflection["stage"], "reflection")
             self.assertIn("cool enough to sip", reflection["question"])
 
-    def test_immediate_disconnect_preserves_partial_progress_without_a_model_call(self):
-        provider = ProviderSocket([
-            {"event": "session.begin"},
-            {"event": "transcript.final", "utterance_idx": 0, "text": "Stop listening."},
-        ])
-        with self.client("b4") as client:
-            practice = self.start_practice(client)
-            resource = f"/api/v1/learning/practices/{practice['id']}"
-            partial = client.post(f"{resource}/transition", json={
-                "version": practice["version"], "action": "finish-early",
-            }).json()
-            with (
-                patch("app.voice.b4.Sarvam.socket", return_value=provider),
-                patch("app.voice.b4.Sarvam.open_tts", new=AsyncMock(return_value=ProviderSocket([]))),
-                patch("app.voice.reasoning.OpenAI.structured", new=AsyncMock()) as model,
-                client.websocket_connect(f"/api/v1/voice/socket?workshop=paper-folding&practice={practice['id']}",
-                                         headers=ORIGIN) as socket,
-            ):
-                self.assertEqual([socket.receive_json()["type"] for _ in range(4)],
-                                 ["ready", "audio_stop", "caption", "ended"])
-                model.assert_not_called()
-                with self.assertRaises(WebSocketDisconnect):
-                    socket.receive_json()
-                client.portal.call(asyncio.sleep, 0.02)
-            self.assertEqual(client.get(resource).json()["practice"], partial)
-            self.assertEqual(client.get(f"{resource}/reflection").json()["wrap"]["stage"], "reflection")
 
     def test_voice_auth_and_keyless_configuration(self):
         with self.client() as client:
@@ -868,7 +751,7 @@ class VoiceCheckpointTest(unittest.TestCase):
                 self.assertIn("disabled", websocket.receive_json()["detail"])
 
     def test_prompt_edits_change_content_hash(self):
-        with tempfile.TemporaryDirectory() as directory, patch("app.voice.reasoning.PROMPTS", Path(directory)):
+        with tempfile.TemporaryDirectory() as directory, patch("app.modules.voice.reasoning.PROMPTS", Path(directory)):
             prompt = Path(directory) / "example.md"
             prompt.write_text("First")
             first, first_hashes = compose("example.md")

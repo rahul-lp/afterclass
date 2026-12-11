@@ -32,7 +32,11 @@ Copy [`.env.example`](.env.example) to `.env`. Add or uncomment `VOICE_PIPELINE`
 | `VOICE_PIPELINE` | Experience | Required credentials |
 | --- | --- | --- |
 | `b3` | Native GPT Live voice | `OPENAI_API_KEY` |
-| `b4` | Sarvam speech and OpenAI coaching | `OPENAI_API_KEY` and `SARVAM_API_KEY` |
 | `off` (default) | Text and on-screen controls | None |
 
 Run `docker compose up` again to apply the configuration, then allow microphone access when starting voice.
+
+
+## Local demo profiles
+
+Run `docker compose -f docker-compose.yml -f compose.dev.yaml up --build` and use the profile icon to switch among Aanya Sharma, Rohan Iyer and Meera Kulkarni. Each browser gets its own demo histories. Choose **My practice** to return to your ordinary local learner. The profiles are disabled by default. Set `AFTERCLASS_DEMO_PROFILES=1` for local Compose if you want the profiles without the inspection and device preview overrides.

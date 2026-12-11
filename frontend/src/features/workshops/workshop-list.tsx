@@ -22,8 +22,7 @@ export function WorkshopThumbnail({ id, className = "" }: { id: string; classNam
   </span>;
 }
 
-export function WorkshopList({ workshops }: { workshops: WorkshopCard[] | null }) {
-  if (!workshops) return <p role="status" className="surface">Workshops are temporarily unavailable. Refresh to try again.</p>;
+export function WorkshopList({ workshops }: { workshops: WorkshopCard[] }) {
   if (!workshops.length) return <p className="surface empty-state">No workshops have been added yet.</p>;
 
   return <ul className="workshop-grid">

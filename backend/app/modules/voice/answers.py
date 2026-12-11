@@ -15,7 +15,6 @@ LANGUAGE_INDEX = {"en": 0, "hi": 1, "hinglish": 2}
 GAP = ("I don’t see that in the workshop notes.",
        "वर्कशॉप के नोट्स में मुझे इसका जवाब नहीं मिला।",
        "Workshop ke notes mein mujhe iska jawab nahi mila.")
-GENERAL = ("Here’s a general suggestion. ", "मेरा एक सामान्य सुझाव है। ", "Meri taraf se ek general suggestion hai. ")
 Text = Annotated[str, StringConstraints(max_length=700)]
 
 
@@ -156,35 +155,19 @@ def spoken(text: str, *, limit: int = 290) -> str:
     return result or text[:limit - 1].rsplit(" ", 1)[0] + "…"
 
 
-def recall_speech(decision: RecallDecision, answer: dict) -> str:
-    advice = answer["supplementary"]
-    if not advice:
-        return spoken(answer["text"])
-    lead = ""
-    if answer["grounded"] or decision.asks_about_workshop:
-        lead = spoken(answer["text"], limit=175) + " "
-    transitions = {
-        "suggestion": GENERAL,
-        "starting_point": ("Here’s where I’d start. ", "मैं ऐसे शुरू करूँगा। ", "Main aise shuru karunga. "),
-        "option": ("One option you could try. ", "एक तरीका आज़मा सकते हैं। ", "Ek tareeka try kar sakte hain. "),
-    }
-    prefix = transitions[decision.advice_transition][LANGUAGE_INDEX[decision.language]]
-    return lead + prefix + spoken(advice, limit=290 - len(lead) - len(prefix))
-
-
 async def answer_question(
     ai: OpenAI, model: str, workshop: Workshop, question: str, recent: list[dict],
-    language: str, inspect: Inspect, *, voice: bool,
-) -> tuple[RecallDecision, dict]:
+    language: str, inspect: Inspect,
+) -> dict:
     items = candidates(workshop, question, recent, expand_query=True)
     decision = await ai.structured(
         model, RecallDecision, ("common/coaching.md", "recall/answer.md"),
         {"afterclass": compose("common/afterclass.md")[0].strip(), "workshop": workshop.summary.title, "workshop_facts": workshop_facts(workshop),
          "workshop_brief": workshop_brief(workshop), "sources": source_context(items), "recent": recent,
-         "language": language, "utterance": question, "interaction": "voice" if voice else "typed"},
+         "language": language, "utterance": question, "interaction": "typed"},
         inspect,
     )
-    return decision, resolve_answer(decision, workshop, items)
+    return resolve_answer(decision, workshop, items)
 
 
 async def ignore_inspection(_event: dict):

@@ -2,12 +2,11 @@ from dataclasses import asdict
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import JSON, DateTime, ForeignKey, ForeignKeyConstraint, Integer, String, func, select, update
+from sqlalchemy import JSON, DateTime, ForeignKey, ForeignKeyConstraint, Integer, String, case, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from app.db import Base
-from app.modules.identity.persistence import LearnerRow
 from .models import Conflict, Journal, PlanRevision, Practice
 from .wrap import Wrap
 
@@ -135,6 +134,37 @@ class SqlLearningRepository:
         ).order_by(PracticeRow.created_at.desc(), PracticeRow.id.desc()).limit(20))
         return [practice_model(row) for row in rows]
 
+    def home_summary(self) -> dict:
+        columns = (PracticeRow.id, PracticeRow.workshop_id, PracticeRow.activity_id,
+                   PracticeRow.title, PracticeRow.status, PracticeRow.focus)
+        own = PracticeRow.learner_id == self.learner_id
+        recent = (PracticeRow.created_at.desc(), PracticeRow.id.desc())
+        running = ("active", "paused", "preparing")
+        finished = ("completed", "partial")
+        continuation = self.db.execute(select(*columns, PracticeRow.steps, PracticeRow.completed_steps).where(
+            own, PracticeRow.status.in_(running),
+        ).order_by(case({"active": 0, "paused": 1}, value=PracticeRow.status, else_=2), *recent).limit(1)).mappings().first()
+
+        journals = self.db.execute(select(*columns, JournalRow.reflection, JournalRow.improvement_focus).join(
+            JournalRow, JournalRow.practice_id == PracticeRow.id,
+        ).where(own, PracticeRow.status.in_(finished)).order_by(
+            JournalRow.updated_at.desc(), JournalRow.id.desc(),
+        ).limit(4)).mappings().all()
+        reflections = [dict(row) for row in journals]
+        if continuation:
+            item = dict(continuation)
+            steps = item.pop("steps")
+            index = item.pop("completed_steps")
+            item["step_title"] = steps[index]["title"] if index < len(steps) else None
+        elif reflections:
+            item = {column.key: reflections[0][column.key] for column in columns}
+        else:
+            attempt = self.db.execute(select(*columns).where(
+                own, PracticeRow.status.in_(finished),
+            ).order_by(*recent).limit(1)).mappings().first()
+            item = dict(attempt) if attempt else None
+        return {"continuation": item, "reflections": reflections}
+
     def practice(self, practice_id: str) -> Practice | None:
         row = self.db.scalar(select(PracticeRow).where(
             PracticeRow.id == practice_id, PracticeRow.learner_id == self.learner_id,
@@ -235,12 +265,3 @@ class SqlLearningRepository:
         row.summary = summary
         row.updated_at = func.now()
         return journal_model(row)
-
-
-def learner_for_token(db: Session, digest: str) -> str:
-    learner = db.scalar(select(LearnerRow.id).where(LearnerRow.token_hash == digest))
-    if learner:
-        return learner
-    learner = str(uuid4())
-    db.add(LearnerRow(id=learner, token_hash=digest))
-    return learner

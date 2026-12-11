@@ -4,11 +4,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AudioLines, Mic, MicOff, Square } from "lucide-react";
-import type { Exchange, WrapDetail } from "./learning-client";
+import type { Exchange, WrapDetail } from "../workshops/learning-client";
 import { Button } from "../../components/button";
 import { GlassSurface } from "../../components/glass-surface";
-import { SourceEvidence, type Citation } from "./source-evidence";
-import { useStepDiagram } from "./step-diagram";
+import { SourceEvidence, type Citation } from "../recall/source-evidence";
+import { useStepDiagram } from "../practice/step-diagram";
+import { VoiceDiagnostics, type DiagnosticEvent } from "./voice-diagnostics";
+import { canSpeak, clearNativeReply, connectPeer, dispose, stopOutput, type Connection } from "./connection";
 
 export type VoiceStatus = { pipeline: string; unavailable: string | null; inspect: boolean };
 type Step = { id: string; title: string };
@@ -21,116 +23,6 @@ type Card = {
   supplementary?: string;
 };
 type Trace = { stage: string; operation: string; trace: string };
-type Connection = {
-  closed: boolean;
-  socket?: WebSocket;
-  peer?: RTCPeerConnection;
-  channel?: RTCDataChannel;
-  stream?: MediaStream;
-  nativeOutput?: HTMLAudioElement;
-  nativeReplyId?: string;
-  nativeReplyQuiet?: boolean;
-  nativeReceiver?: RTCRtpReceiver;
-  nativeMonitor?: ReturnType<typeof setInterval>;
-  context?: AudioContext;
-  worklet?: AudioWorkletNode;
-  scheduled: Set<AudioBufferSourceNode>;
-  playAt: number;
-  generation: number;
-  nativeTimer?: ReturnType<typeof setTimeout>;
-  startTimer?: ReturnType<typeof setTimeout>;
-  speechEnd?: number;
-  firstAudio?: number;
-  closing?: boolean;
-  farewellReady?: boolean;
-  native?: boolean;
-  liveRecall?: boolean;
-  backendReady?: boolean;
-  captureStarted?: boolean;
-  drainSent?: boolean;
-  drainTimer?: ReturnType<typeof setTimeout>;
-};
-
-function clearNativeReply(session: Connection) {
-  session.nativeReplyId = undefined;
-  session.nativeReplyQuiet = false;
-  clearTimeout(session.nativeTimer);
-  clearInterval(session.nativeMonitor);
-}
-
-function stopOutput(session: Connection) {
-  for (const node of session.scheduled) node.stop();
-  session.scheduled.clear();
-  session.playAt = 0;
-  clearNativeReply(session);
-  if (session.nativeOutput) session.nativeOutput.muted = true;
-}
-
-function dispose(session: Connection) {
-  session.closed = true;
-  clearTimeout(session.startTimer);
-  clearTimeout(session.drainTimer);
-  stopOutput(session);
-  if (session.socket?.readyState === WebSocket.OPEN) session.socket.send(JSON.stringify({ type: "end" }));
-  session.socket?.close();
-  if (session.channel?.readyState === "open") session.channel.send(JSON.stringify({ type: "session.close" }));
-  session.channel?.close();
-  session.peer?.close();
-  session.stream?.getTracks().forEach((track) => track.stop());
-  if (session.nativeOutput) {
-    session.nativeOutput.pause();
-    session.nativeOutput.srcObject = null;
-    session.nativeOutput.remove();
-  }
-  session.worklet?.disconnect();
-  void session.context?.close();
-}
-
-async function gatherIce(peer: RTCPeerConnection) {
-  if (peer.iceGatheringState === "complete") return;
-  await new Promise<void>((resolve) => {
-    const stop = () => {
-      clearTimeout(timer);
-      peer.removeEventListener("icegatheringstatechange", check);
-      resolve();
-    };
-    const check = () => { if (peer.iceGatheringState === "complete") stop(); };
-    const timer = setTimeout(stop, 2500);
-    peer.addEventListener("icegatheringstatechange", check);
-  });
-}
-
-function playChunk(session: Connection, encoded: string, playbackFinished: () => void) {
-  const context = session.context;
-  if (!context) return;
-  const binary = atob(encoded);
-  const length = Math.floor(binary.length / 2);
-  if (!length || length > 240000) return;
-  const data = context.createBuffer(1, length, 24000);
-  const samples = data.getChannelData(0);
-  for (let index = 0; index < length; index++) {
-    const pcm = binary.charCodeAt(index * 2) | (binary.charCodeAt(index * 2 + 1) << 8);
-    samples[index] = (pcm >= 32768 ? pcm - 65536 : pcm) / 32768;
-  }
-  const node = context.createBufferSource();
-  node.buffer = data;
-  node.connect(context.destination);
-  const playAt = Math.max(context.currentTime + 0.025, session.playAt);
-  session.playAt = playAt + data.duration;
-  node.onended = () => {
-    session.scheduled.delete(node);
-    node.disconnect();
-    if (!session.scheduled.size && !session.closed) playbackFinished();
-  };
-  session.scheduled.add(node);
-  node.start(playAt);
-  return (playAt - context.currentTime) * 1000;
-}
-
-function canSpeak(session: Connection, generation: number) {
-  return !session.closed && generation === session.generation;
-}
-
 export type VoiceDisplay = {
   controls: ReactNode;
   visual: ReactNode;
@@ -140,7 +32,7 @@ export type VoiceDisplay = {
 };
 
 export function Voice<P extends { version: number }>(
-  { availability, workshopId, practiceId, planRevision, step, activeStepId, onPractice, onSessionEnd, onWrap,
+  { availability, workshopId, practiceId, planRevision, step, activeStepId, onPractice, onSessionEnd, onWrap, onReconnect,
     recallParent, onRecall, renderWorkspace, stateVersion, wrapVersion, disconnect, observations, startLabel = "Start voice" }: {
     availability: VoiceStatus;
     workshopId: string;
@@ -152,6 +44,7 @@ export function Voice<P extends { version: number }>(
     onRecall?: (exchange: Exchange) => void;
     onPractice?: (practice: P) => void;
     onSessionEnd?: () => void;
+    onReconnect?: () => Promise<void>;
     onWrap?: (detail: WrapDetail) => void;
     renderWorkspace?: (display: VoiceDisplay) => ReactNode;
     stateVersion?: number;
@@ -174,6 +67,7 @@ export function Voice<P extends { version: number }>(
     liveEntryId?: number; interrupted?: boolean;
   }[]>([]);
   const [ended, setEnded] = useState(false);
+  const [reconnect, setReconnect] = useState(false);
   const [caption, setCaption] = useState("");
   const [card, setCard] = useState<Card | null>(null);
   const diagram = useStepDiagram(practiceId, step?.id, planRevision, activeStepId);
@@ -183,6 +77,8 @@ export function Voice<P extends { version: number }>(
   const [audioBlocked, setAudioBlocked] = useState(false);
   const [inspect, setInspect] = useState(false);
   const [traces, setTraces] = useState<Trace[]>([]);
+  const [diagnostics, setDiagnostics] = useState<DiagnosticEvent[]>([]);
+  const [startupTrace, setStartupTrace] = useState<Record<string, number | string> | null>(null);
   const [traceStage, setTraceStage] = useState("composition");
   useEffect(() => { callback.current = onPractice; onWrapRef.current = onWrap; }, [onPractice, onWrap]);
   useEffect(() => {
@@ -192,21 +88,21 @@ export function Voice<P extends { version: number }>(
   useEffect(() => {
     const socket = connection.current?.socket;
     if (practiceId && status === "listening" && socket?.readyState === WebSocket.OPEN) {
-      socket.send(JSON.stringify(availability.pipeline === "b3"
-        ? { type: "sync", step_id: step?.id ?? null, plan_revision: planRevision }
-        : { type: "sync" }));
+      socket.send(JSON.stringify({ type: "sync", step_id: step?.id ?? null, plan_revision: planRevision }));
     }
-  }, [availability.pipeline, planRevision, practiceId, status, stateVersion, step?.id, wrapVersion]);
-  useEffect(() => () => { if (connection.current) dispose(connection.current); }, []);
+  }, [planRevision, practiceId, status, stateVersion, step?.id, wrapVersion]);
+  useEffect(() => {
+    const cleanup = () => {
+      if (connection.current) finishRef.current?.(connection.current);
+    };
+    window.addEventListener("pagehide", cleanup);
+    return () => {
+      window.removeEventListener("pagehide", cleanup);
+      if (connection.current) dispose(connection.current);
+    };
+  }, []);
 
   const visible = diagram.state?.visual;
-
-  useEffect(() => {
-    const socket = connection.current?.socket;
-    if (availability.pipeline !== "b3" && status === "listening" && step && socket?.readyState === WebSocket.OPEN) {
-      socket.send(JSON.stringify({ type: "view", step_id: step.id, plan_revision: planRevision }));
-    }
-  }, [availability.pipeline, planRevision, status, step]);
 
   function finish(session: Connection) {
     if (session.closed) return;
@@ -233,9 +129,11 @@ export function Voice<P extends { version: number }>(
   async function start() {
     if (connection.current || availability.unavailable) return;
     const startedAt = performance.now();
-    const setup: Record<string, number> = {};
-    const markSetup = (key: string) => { setup[key] ??= Math.round(performance.now() - startedAt); };
-    const session: Connection = { closed: false, scheduled: new Set(), playAt: 0, generation: 0 };
+    const connectionId = crypto.randomUUID();
+    const setup: Record<string, number | string> = { mic_permission: "unknown" };
+    const browserTime = () => Math.round(performance.now() - startedAt);
+    const markSetup = (key: string) => { setup[key] ??= browserTime(); };
+    const session: Connection = { closed: false, generation: 0 };
     connection.current = session;
     setStatus("connecting");
     setEnded(false);
@@ -248,15 +146,23 @@ export function Voice<P extends { version: number }>(
     setNativePlayback("");
     setAudioBlocked(false);
     setTraces([]);
+    setDiagnostics([]);
+    setStartupTrace(null);
+    const saveStartup = () => {
+      if (inspect && availability.inspect) setStartupTrace({ connection: connectionId, ...setup });
+    };
     try {
-      if (!navigator.mediaDevices?.getUserMedia) throw new Error("Microphone access requires localhost or HTTPS.");
-      const native = availability.pipeline === "b3";
-      session.native = native;
-      session.liveRecall = native && !practiceId;
-      if (!native) {
-        session.context = new AudioContext();
-        await session.context.resume();
+      if (reconnect) {
+        await onReconnect?.();
+        markSetup("reconnect_loaded_ms");
       }
+      if (session.closed) return;
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error("Microphone access requires localhost or HTTPS.");
+      session.liveRecall = !practiceId;
+      void navigator.permissions?.query({ name: "microphone" })
+        .then(({ state }) => { setup.mic_permission = state; })
+        .catch(() => {});
+      markSetup("mic_requested_ms");
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
       });
@@ -267,9 +173,9 @@ export function Voice<P extends { version: number }>(
       markSetup("mic_ms");
       session.stream = stream;
       stream.getAudioTracks().forEach((track) => { track.enabled = false; });
-      const query = new URLSearchParams({ workshop: workshopId, ...(practiceId ? { practice: practiceId } : {}), inspect: inspect ? "1" : "0" });
+      const query = new URLSearchParams({ connection: connectionId, workshop: workshopId, ...(practiceId ? { practice: practiceId } : {}), inspect: inspect ? "1" : "0" });
       if (recallParent) query.set("parent", recallParent);
-      if (native && practiceId && step && planRevision != null) {
+      if (!reconnect && practiceId && step && planRevision != null) {
         query.set("viewed_step", step.id);
         query.set("plan_revision", String(planRevision));
       }
@@ -277,26 +183,35 @@ export function Voice<P extends { version: number }>(
       const socket = new WebSocket(`${protocol}//${location.host}/api/voice/socket?${query}`);
       session.socket = socket;
       session.startTimer = setTimeout(() => {
+        saveStartup();
         setNotice("Voice could not connect. Start again to retry.");
         finish(session);
       }, 25000);
       function startCapture() {
         if (session.closed || session.captureStarted || !session.backendReady) return;
-        if (native && session.peer?.connectionState !== "connected") return;
+        if (session.peer?.connectionState !== "connected") return;
         session.captureStarted = true;
         clearTimeout(session.startTimer);
         stream.getAudioTracks().forEach((track) => { track.enabled = true; });
         setStatus("listening");
-        if (native) {
-          markSetup("capture_ms");
-          socket.send(JSON.stringify({ type: "native_capture_ready", ...setup }));
-        }
+        setReconnect(false);
+        markSetup("capture_ms");
+        socket.send(JSON.stringify({ type: "native_capture_ready", ...setup }));
+        saveStartup();
       }
-      socket.onclose = () => {
-        if (!session.closed) {
-          setNotice((message) => message || "Voice disconnected. Start again to reconnect.");
-          finish(session);
+      socket.onclose = (event) => {
+        if (session.closed) return;
+        console.info("AfterClass voice socket closed", {
+          connectionId, code: event.code, clean: event.wasClean, elapsedMs: Math.round(performance.now() - startedAt),
+          stage: session.captureStarted ? "listening" : "connecting",
+        });
+        saveStartup();
+        if (!session.closing) {
+          setReconnect(true);
+          if (event.code === 4001) setNotice("This voice connection reached its time limit. Reconnect to continue.");
+          else setNotice((message) => message || "Voice disconnected. Reconnect to continue.");
         }
+        finish(session);
       };
       socket.onmessage = async ({ data }) => {
         if (session.closed) return;
@@ -309,6 +224,7 @@ export function Voice<P extends { version: number }>(
               startCapture();
               break;
             case "answer":
+              markSetup("answer_received_ms");
               if (session.peer) {
                 await session.peer.setRemoteDescription({ type: "answer", sdp: event.sdp });
                 markSetup("answer_ms");
@@ -332,8 +248,7 @@ export function Voice<P extends { version: number }>(
               session.generation = event.generation;
               session.speechEnd = undefined;
               session.firstAudio = undefined;
-              if (!native) stopOutput(session);
-              if (native && practiceId && socket.readyState === WebSocket.OPEN) {
+              if (practiceId && socket.readyState === WebSocket.OPEN) {
                 const replyId = session.nativeReplyId;
                 if (replyId && !session.nativeReplyQuiet) {
                   setTranscript((items) => items.map((item) => item.replyId === replyId
@@ -366,12 +281,11 @@ export function Voice<P extends { version: number }>(
               setStatus("closing");
               setThinking(false);
               setCard({ title: "Practice coach", text: event.text });
-              if (!native) setTranscript((items) => [...items, { role: "Coach", text: event.text }]);
               session.drainTimer = setTimeout(() => finish(session), 16000);
               break;
             case "farewell_end":
               session.farewellReady = true;
-              if (!session.native && !session.scheduled.size) playbackDone(session);
+              if (session.nativeReplyQuiet) playbackDone(session);
               break;
             case "ended":
               finish(session);
@@ -383,11 +297,8 @@ export function Voice<P extends { version: number }>(
               if (canSpeak(session, event.generation)) {
                 setThinking(false);
                 setCard(event);
-                if (native && practiceId && typeof event.generation === "number" && socket.readyState === WebSocket.OPEN) {
+                if (practiceId && typeof event.generation === "number" && socket.readyState === WebSocket.OPEN) {
                   socket.send(JSON.stringify({ type: "native_guidance_received", generation: event.generation }));
-                }
-                if (event.text && !native) {
-                  setTranscript((items) => [...items, { role: "Coach", text: event.text }]);
                 }
               }
               break;
@@ -396,19 +307,6 @@ export function Voice<P extends { version: number }>(
               break;
             case "recall":
               onRecall?.(event.exchange);
-              break;
-            case "audio":
-              if (canSpeak(session, event.generation)) {
-                const delay = playChunk(session, event.pcm, () => {
-                  setSpeaking(false);
-                  playbackDone(session);
-                });
-                if (delay != null) setSpeaking(true);
-                if (delay != null && session.speechEnd != null && session.firstAudio == null) {
-                  session.firstAudio = performance.now() + delay;
-                  setLatency(Math.max(0, Math.round(session.firstAudio - session.speechEnd)));
-                }
-              }
               break;
             case "live_recall_delta":
               if (session.liveRecall && typeof event.entry_id === "number" && typeof event.delta === "string") {
@@ -429,7 +327,7 @@ export function Voice<P extends { version: number }>(
               }
               break;
             case "live_practice_delta":
-              if (native && practiceId && typeof event.entry_id === "number" && typeof event.delta === "string") {
+              if (practiceId && typeof event.entry_id === "number" && typeof event.delta === "string") {
                 setTranscript((items) => {
                   const previous = items.find((item) => item.liveEntryId === event.entry_id);
                   return previous
@@ -452,7 +350,7 @@ export function Voice<P extends { version: number }>(
                 const report = (stage: string, label: string) => {
                   setNativePlayback(label);
                   if (socket.readyState === WebSocket.OPEN) {
-                    socket.send(JSON.stringify({ type: "native_playback", stage, reply_id: replyId }));
+                    socket.send(JSON.stringify({ type: "native_playback", stage, reply_id: replyId, browser_ms: browserTime() }));
                   }
                 };
                 if (!output?.srcObject || !receiver) {
@@ -498,7 +396,7 @@ export function Voice<P extends { version: number }>(
                     session.nativeReplyQuiet = true;
                     if (!quietReported && socket.readyState === WebSocket.OPEN) {
                       quietReported = true;
-                      socket.send(JSON.stringify({ type: "native_playback", stage: "speech_signal_quiet", reply_id: replyId }));
+                      socket.send(JSON.stringify({ type: "native_playback", stage: "speech_signal_quiet", reply_id: replyId, browser_ms: browserTime() }));
                     }
                     playbackDone(session);
                   }
@@ -546,8 +444,16 @@ export function Voice<P extends { version: number }>(
                 }, 6000);
               }
               break;
+            case "voice_diagnostics":
+              if (inspect && availability.inspect && Array.isArray(event.events)) {
+                setDiagnostics((items) => [...items, ...event.events].slice(-4000));
+              }
+              break;
             case "inspect":
               setTraces((items) => [...items.slice(-29), event]);
+              break;
+            case "relay_expiring":
+              setNotice("This voice connection is nearing its time limit. Your saved progress will carry over when you reconnect.");
               break;
             case "notice":
               setThinking(false);
@@ -560,72 +466,32 @@ export function Voice<P extends { version: number }>(
         }
       };
 
-      if (native) {
-        socket.onopen = () => {
-          void (async () => {
-            try {
-              const peer = new RTCPeerConnection();
-              session.peer = peer;
-              for (const track of stream.getAudioTracks()) peer.addTrack(track, stream);
-              const output = document.createElement("audio");
-              output.autoplay = true;
-              // Allow a prompt-driven Live greeting before the first learner turn.
-              output.muted = false;
-              output.hidden = true;
-              output.setAttribute("playsinline", "");
-              document.body.append(output);
-              session.nativeOutput = output;
-              peer.ontrack = (event) => {
-                if (event.track.kind !== "audio" || session.closed) return;
-                session.nativeReceiver = event.receiver;
-                output.srcObject = event.streams[0] ?? new MediaStream([event.track]);
-                void output.play().catch((error: unknown) => {
-                  if (!session.closed && error instanceof DOMException && error.name === "NotAllowedError") {
-                    setAudioBlocked(true);
-                  }
-                });
-              };
-              peer.onconnectionstatechange = () => {
-                if (peer.connectionState === "connected") {
-                  markSetup("media_ms");
-                  startCapture();
-                }
-                if (peer.connectionState === "failed") {
-                  setNotice("WebRTC failed to connect. Start voice again to retry.");
-                  finish(session);
-                }
-              };
-              session.channel = peer.createDataChannel("oai-events");
-              await peer.setLocalDescription(await peer.createOffer());
-              await gatherIce(peer);
-              if (!session.closed && peer.localDescription?.sdp) {
-                markSetup("offer_ms");
-                socket.send(JSON.stringify({ type: "offer", sdp: peer.localDescription.sdp }));
-              }
-            } catch {
-              if (!session.closed) {
-                setNotice("Could not create a WebRTC session.");
-                finish(session);
-              }
-            }
-          })();
-        };
-      } else if (session.context) {
-        const context = session.context;
-        await context.audioWorklet.addModule("/live-audio-worklet.js");
-        if (session.closed) return;
-        const worklet = new AudioWorkletNode(context, "live-audio");
-        session.worklet = worklet;
-        const silence = context.createGain();
-        silence.gain.value = 0;
-        context.createMediaStreamSource(stream).connect(worklet).connect(silence).connect(context.destination);
-        worklet.port.onmessage = ({ data }) => {
-          if (data instanceof ArrayBuffer && !session.closed && socket.bufferedAmount < 32_000
-              && socket.readyState === WebSocket.OPEN && stream.getAudioTracks()[0]?.enabled) socket.send(data);
-        };
-      }
+      socket.onopen = () => {
+        markSetup("socket_open_ms");
+        void connectPeer(session, stream, {
+          onMark: markSetup,
+          onIceResult: (result) => { setup.ice_result = result; },
+          onConnected: () => {
+            markSetup("media_ms");
+            startCapture();
+          },
+          onOffer: (sdp) => {
+            markSetup("offer_ms");
+            socket.send(JSON.stringify({ type: "offer", sdp }));
+          },
+          onAudioBlocked: () => setAudioBlocked(true),
+          onFailed: () => {
+            saveStartup();
+            console.info("AfterClass WebRTC failed", { connectionId, state: session.peer?.connectionState });
+            setReconnect(true);
+            setNotice("Audio connection failed. Reconnect to continue.");
+            finish(session);
+          },
+        });
+      };
     } catch (error) {
       if (!session.closed) {
+        saveStartup();
         setNotice(error instanceof Error ? error.message : "Could not start the microphone.");
         finish(session);
       }
@@ -653,7 +519,7 @@ export function Voice<P extends { version: number }>(
     const next = !muted;
     session.stream?.getAudioTracks().forEach((track) => { track.enabled = !next; });
     if (next) {
-      if (session.native && !session.liveRecall) clearNativeReply(session);
+      if (!session.liveRecall) clearNativeReply(session);
       else stopOutput(session);
       setSpeaking(false);
     }
@@ -694,7 +560,7 @@ export function Voice<P extends { version: number }>(
     </span>
     <div className="voice-actions">
       {status === "idle"
-        ? <Button variant="primary" type="button" disabled={!!availability.unavailable} onClick={() => void start()}>{startLabel}</Button>
+        ? <Button variant="primary" type="button" disabled={!!availability.unavailable} onClick={() => void start()}>{reconnect ? "Reconnect voice" : startLabel}</Button>
         : <>
           {audioBlocked && <Button type="button" onClick={() => void enableNativeAudio()}>Play audio</Button>}
           <Button type="button" aria-label={muted ? "Unmute microphone" : "Mute microphone"} aria-pressed={muted}
@@ -736,7 +602,7 @@ export function Voice<P extends { version: number }>(
   const inspector = inspectorTarget && createPortal(
     <details className="voice-inspector" open>
       <summary>Session details</summary>
-      <dl><dt>Voice pipeline</dt><dd>{availability.pipeline === "b3" ? "B3 · GPT-Live" : availability.pipeline === "b4" ? "B4 · Sarvam" : "Off"}</dd>
+      <dl><dt>Voice pipeline</dt><dd>{availability.pipeline === "b3" ? "B3 · GPT-Live" : "Off"}</dd>
         <dt>Conversation state</dt><dd>{stateLabel}</dd>
         {stateVersion != null && <><dt>Practice version</dt><dd>{stateVersion}</dd></>}
         {step && <><dt>Step diagram</dt><dd>{step.title} · {diagram.state?.status ?? "pending"}</dd></>}
@@ -747,6 +613,7 @@ export function Voice<P extends { version: number }>(
       {availability.inspect && observations && observations.length > 0 && <details><summary>Observations</summary>
         <ul>{observations.map(({ text }, index) => <li key={index}>{text}</li>)}</ul></details>}
       {availability.inspect && <label><input type="checkbox" disabled={status !== "idle"} checked={inspect} onChange={(event) => setInspect(event.target.checked)} /> Inspect the next session</label>}
+      {availability.inspect && <VoiceDiagnostics startup={startupTrace} events={diagnostics} />}
       {availability.inspect && traces.length > 0 && <>
         <label>Trace <select value={traceStage} onChange={(event) => setTraceStage(event.target.value)}>
           <option value="composition">Prompt composition</option>
