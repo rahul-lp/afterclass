@@ -128,6 +128,7 @@ class VoiceCheckpointTest(unittest.TestCase):
         with patch.dict(os.environ, {
             "VOICE_PIPELINE": pipeline, "OPENAI_API_KEY": "test-openai",
             "APP_ENV": "development" if inspect else "production", "VOICE_INSPECT": "1",
+            "VOICE_LUNA_CHAINING": "0",
         }):
             return TestClient(create_app(Settings(self.url, self.seed)))
 

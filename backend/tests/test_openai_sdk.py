@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase
+from unittest.mock import AsyncMock, Mock
 
 import httpx2
 from openai import AsyncOpenAI
@@ -9,9 +10,82 @@ from openai import AsyncOpenAI
 from app.modules.voice.answers import ignore_inspection
 from app.modules.voice.b3 import offer
 from app.modules.voice.reasoning import Diagram, OpenAI, ProviderFailure
+from app.modules.voice.luna_chain import LunaChain
 
 
 class OpenAISDKTest(IsolatedAsyncioTestCase):
+    async def test_luna_chains_current_turns_and_reseeds_a_missing_parent(self):
+        def completion(identifier):
+            return SimpleNamespace(type="response.completed", response=SimpleNamespace(id=identifier))
+
+        socket = SimpleNamespace(
+            response=SimpleNamespace(create=AsyncMock()),
+            recv=AsyncMock(side_effect=[
+                completion("resp_first"), completion("resp_second"),
+                SimpleNamespace(type="error", code="previous_response_not_found"), completion("resp_third"),
+                completion("resp_wrap"),
+            ]),
+            close=AsyncMock(),
+        )
+        client = SimpleNamespace(responses=SimpleNamespace(connect=Mock(return_value=SimpleNamespace(
+            enter=AsyncMock(return_value=socket),
+        ))))
+        chain = LunaChain(client)
+        original = {"utterance": "How much water?", "practice": {"version": 1}, "recent": [],
+                    "sources": [{"id": "amount", "text": "Use 250 grams."}]}
+        advance = {**original, "utterance": "Next", "practice": {"version": 2}}
+        current = lambda: True
+        validate = lambda result: result.id
+        _, _, first = await chain.create("Decision", "Practice", original, {"store": False}, current, validate)
+        _, _, second = await chain.create("Decision", "Practice", advance, {"store": False}, current, validate)
+        _, _, third = await chain.create("Decision", "Practice", advance, {"store": False}, current, validate)
+        await chain.create("WrapDecision", "Reflect", advance, {"store": False}, current, validate)
+        calls = [call.kwargs for call in socket.response.create.await_args_list]
+        self.assertEqual([call["previous_response_id"] for call in calls],
+                         [None, "resp_first", "resp_second", None, None])
+        self.assertEqual([message["role"] for message in calls[0]["input"]], ["developer", "user"])
+        self.assertEqual([message["role"] for message in calls[1]["input"]], ["user"])
+        self.assertEqual(json.loads(calls[1]["input"][0]["content"]),
+                         {"utterance": "Next", "updates": {"practice": {"version": 2}}})
+        self.assertTrue(all(call["store"] is False for call in calls))
+        self.assertLess(second["input_bytes"], first["input_bytes"])
+        self.assertTrue(third["chain_reseeded"])
+        self.assertIn("Reflect", calls[-1]["input"][0]["content"])
+        await chain.close()
+        socket.close.assert_awaited_once()
+
+    async def test_luna_rejects_a_stale_parent_and_falls_back_when_socket_fails(self):
+        def completion(identifier):
+            return SimpleNamespace(type="response.completed", response=SimpleNamespace(id=identifier))
+
+        current = True
+
+        async def receive_stale_reply():
+            nonlocal current
+            current = False
+            return completion("resp_stale")
+
+        socket = SimpleNamespace(
+            response=SimpleNamespace(create=AsyncMock()),
+            recv=AsyncMock(side_effect=receive_stale_reply),
+            close=AsyncMock(),
+        )
+        open_socket = AsyncMock(return_value=socket)
+        client = SimpleNamespace(responses=SimpleNamespace(connect=Mock(return_value=SimpleNamespace(enter=open_socket))))
+        chain = LunaChain(client)
+        context = {"utterance": "Next", "sources": [], "recent": []}
+        args = ("Decision", "Practice", context, {"store": False}, lambda: current, lambda result: result.id)
+        await chain.create(*args)
+        self.assertIsNone(chain.parent)
+        current = True
+        socket.recv.side_effect = [completion("resp_current"), OSError("connection lost")]
+        await chain.create(*args)
+        self.assertIsNone(socket.response.create.await_args.kwargs["previous_response_id"])
+        self.assertIsNone(await chain.create(*args))
+        self.assertIsNone(await chain.create(*args))
+        open_socket.assert_awaited_once()
+        socket.close.assert_awaited_once()
+
     async def test_sdk_creates_structured_responses_and_live_sessions(self):
         requests = []
 

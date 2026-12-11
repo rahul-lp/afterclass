@@ -12,6 +12,7 @@ class VoiceSettings:
     live_voice: str = ""
     inspect: bool = False
     practice_source_limit: int = 60
+    luna_chaining: bool = False
 
     @classmethod
     def from_env(cls):
@@ -24,6 +25,7 @@ class VoiceSettings:
             live_model=environ.get("OPENAI_REALTIME_MODEL", "gpt-live-1.1"),
             live_voice=environ.get("OPENAI_REALTIME_VOICE", ""),
             inspect=environ.get("APP_ENV") == "development" and environ.get("VOICE_INSPECT") == "1",
+            luna_chaining=environ.get("APP_ENV") == "development" and environ.get("VOICE_LUNA_CHAINING") == "1",
             practice_source_limit=min(60, max(1, int(source_limit))) if source_limit.isascii()
             and source_limit.isdecimal() and len(source_limit) <= 2 else 60,
         )

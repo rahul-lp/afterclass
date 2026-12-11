@@ -8,5 +8,6 @@ services:
       AFTERCLASS_DEMO_PROFILES: "1"
       APP_ENV: development
       VOICE_INSPECT: "1"
+      VOICE_LUNA_CHAINING: "${VOICE_LUNA_CHAINING:-1}"
     volumes:
       - ./backend/app/prompts:/app/app/prompts:ro

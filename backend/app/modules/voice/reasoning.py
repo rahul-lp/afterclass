@@ -7,9 +7,12 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from openai import APIError, APIStatusError, AsyncOpenAI
+from openai.types.responses import Response
 
 from app.modules.learning.wrap import JournalDraft
 from pydantic import BaseModel, Field, StringConstraints
+
+from .luna_chain import LunaChain
 
 LOGGER = logging.getLogger(__name__)
 PROMPTS = Path(__file__).resolve().parents[2] / "prompts"
@@ -150,40 +153,62 @@ def provider_failure(error: APIError, operation: str) -> ProviderFailure:
     return ProviderFailure("OpenAI did not return a usable response.")
 
 
+def validated_response[T: BaseModel](contract: type[T], result: Response) -> T | None:
+    if result.status != "completed":
+        return None
+    try:
+        return contract.model_validate_json(result.output_text)
+    except ValueError:
+        return None
+
+
 class OpenAI:
     def __init__(self, client: AsyncOpenAI):
         self.client = client
 
     async def structured[T: BaseModel](
         self, model: str, contract: type[T], fragments: tuple[str, ...], context: dict, inspect: Inspect,
+        *, chain: LunaChain | None = None, current: Callable[[], bool] | None = None,
     ) -> T:
         prompt, hashes = compose(*fragments)
         name = contract.__name__
         await inspect({"stage": "composition", "operation": name, "fragments": hashes, "prompt": prompt, "input": context})
+        options = {
+            "model": model, "store": False,
+            **({"reasoning": {"effort": "low"}} if model.startswith("gpt-6") else {}),
+            "text": {"format": {"type": "json_schema", "name": name, "strict": True,
+                                "schema": strict_schema(contract)}},
+            "max_output_tokens": 3000 if contract is Diagram else 2000 if contract is Decision else 1400,
+        }
         started = time.monotonic()
+        chained = None
+        if chain is not None and current is not None:
+            chained = await chain.create(name, prompt, context, options, current,
+                                         lambda result: validated_response(contract, result))
         try:
-            result = await self.client.responses.create(
-                model=model, store=False, instructions=prompt,
-                **({"reasoning": {"effort": "low"}} if model.startswith("gpt-6") else {}),
-                input=json.dumps(context, ensure_ascii=False),
-                text={"format": {"type": "json_schema", "name": name, "strict": True, "schema": strict_schema(contract)}},
-                max_output_tokens=3000 if contract is Diagram else 2000 if contract is Decision else 1400,
-            )
+            if chained is not None:
+                result, parsed, metrics = chained
+            else:
+                body = json.dumps(context, ensure_ascii=False)
+                result = await self.client.responses.create(**options, instructions=prompt, input=body)
+                parsed = validated_response(contract, result)
+                metrics = {"transport": "responses_http", "chained": False,
+                           "chain_fallback": chain is not None,
+                           "input_bytes": len(prompt.encode()) + len(body.encode())}
         except APIError as error:
             raise provider_failure(error, name) from error
         duration = round((time.monotonic() - started) * 1000)
         output = result.output_text
         usage = result.usage.model_dump(mode="json") if result.usage else None
-        request_id = result._request_id
-        try:
-            parsed = contract.model_validate_json(output)
-            if result.status != "completed":
-                raise ValueError
-        except ValueError as error:
+        request_id = getattr(result, "_request_id", None)
+        if parsed is None:
             await inspect({"stage": "invocation", "operation": name, "model": model, "raw": output,
-                           "validated": False, "latency_ms": duration, "usage": usage, "request_id": request_id})
-            raise ProviderFailure("The coach's structured response was incomplete or invalid.") from error
-        LOGGER.info("voice operation=%s model=%s elapsed_ms=%s request=%s", name, model, duration, request_id)
+                           "validated": False, "latency_ms": duration, "usage": usage, "request_id": request_id,
+                           **metrics})
+            raise ProviderFailure("The coach's structured response was incomplete or invalid.")
+        LOGGER.info("voice operation=%s model=%s elapsed_ms=%s request=%s transport=%s chained=%s input_bytes=%s",
+                    name, model, duration, request_id, metrics["transport"], metrics["chained"], metrics["input_bytes"])
         await inspect({"stage": "invocation", "operation": name, "model": model, "raw": output,
-                       "validated": parsed.model_dump(), "latency_ms": duration, "usage": usage, "request_id": request_id})
+                       "validated": parsed.model_dump(), "latency_ms": duration, "usage": usage, "request_id": request_id,
+                       **metrics})
         return parsed

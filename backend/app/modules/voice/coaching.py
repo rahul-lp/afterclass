@@ -22,6 +22,7 @@ from .answers import (
 )
 from .diagrams import Diagrams
 from .ending import IMMEDIATE, message
+from .luna_chain import LunaChain
 from .practice_context import active_step, practice_context, practice_screen
 from .reasoning import Decision, OpenAI, ProviderFailure, WrapDecision
 from .settings import VoiceSettings
@@ -54,6 +55,7 @@ class Coach:
         self.browser, self.settings, self.ai = browser, settings, ai
         self.sessions, self.workshops = sessions, workshops
         self.learner, self.workshop_id, self.practice_id = learner, workshop_id, practice_id
+        self.luna_chain = LunaChain(ai.client) if practice_id and settings.luna_chaining else None
         self.diagrams = diagrams
         self.recall_parent = recall_parent if practice_id is None else None
         self.inspect_enabled = inspect and settings.inspect
@@ -128,6 +130,14 @@ class Coach:
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
+        if self.luna_chain:
+            await self.luna_chain.close()
+
+    def luna_options(self, generation: int) -> dict:
+        if self.luna_chain is None:
+            return {}
+        return {"chain": self.luna_chain,
+                "current": lambda: generation == self.generation and not self.muted and not self.closing}
 
     def launch(self, text: str, deliver, generation: int, *, language_hint=None, accepted=None, diagnostics=None,
                live_answered=None, no_speech=None):
@@ -175,7 +185,10 @@ class Coach:
                 input_details = usage.get("input_tokens_details") or {}
                 diagnostics("luna_result", operation=data["operation"], valid=data.get("validated") is not False,
                             model_ms=data.get("latency_ms"), input_tokens=usage.get("input_tokens"),
-                            cached_tokens=input_details.get("cached_tokens"), output_tokens=usage.get("output_tokens"))
+                            cached_tokens=input_details.get("cached_tokens"), output_tokens=usage.get("output_tokens"),
+                            transport=data.get("transport"), chained=data.get("chained"),
+                            input_bytes=data.get("input_bytes"), chain_reseeded=data.get("chain_reseeded", False),
+                            chain_fallback=data.get("chain_fallback", False))
             if diagnostics and data["stage"] == "orchestration" and "policy" in data:
                 diagnostics("coach_policy", policy=data["policy"])
             if diagnostics and data["stage"] == "orchestration" and data["operation"] == "wrap_turn":
@@ -225,6 +238,7 @@ class Coach:
                  "workshop_brief": workshop_brief(workshop, practice.activity_id), "sources": source_context(items),
                  "practice": context, "recent": self.dialogue[-12:], "language": self.language,
                  "recognition_language_hint": language_hint, "utterance": text}, inspect,
+                **self.luna_options(generation),
             )
             current = generation == self.generation and not self.muted and not self.closing
             if not self.closing:
@@ -360,6 +374,7 @@ class Coach:
              "sources": source_context(candidates(workshop, text, self.dialogue)),
              "wrap": asdict(state), "recent": self.dialogue[-12:], "language": self.language, "utterance": text},
             inspect,
+            **self.luna_options(generation),
         )
         if self.closing or generation != self.generation or self.muted:
             return
