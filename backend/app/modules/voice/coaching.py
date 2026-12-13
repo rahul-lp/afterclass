@@ -43,6 +43,9 @@ COMMAND_COPY = {
 STALE = ("The practice has moved on. Check the current step before continuing.",
          "अभ्यास आगे बढ़ चुका है। आगे बढ़ने से पहले मौजूदा चरण देख लें।",
          "Practice aage badh gayi hai. Pehle current step dekh lein.")
+CHECK_STEP = ("Have you finished the current step, or would you like help with it?",
+              "क्या यह चरण पूरा हो गया या इसमें मदद चाहिए?",
+              "Current step ho gaya ya ismein help chahiye?")
 REJECTED = ("I couldn’t make that change. Tell me what you’d like to do with this step.",
             "मैं यह बदलाव नहीं कर सका। बताइए, इस चरण में आप क्या करना चाहेंगे?",
             "Yeh change nahi hua. Is step mein aap kya karna chahenge?")
@@ -68,6 +71,7 @@ class Coach:
         self.diagnostic_task: asyncio.Task | None = None
         self.generation = 0
         self.muted = False
+        self.expired_timer_lookup: str | None = None
         self.closing = False
         self.ended = False
         self.closed_signal = asyncio.Event()
@@ -154,7 +158,7 @@ class Coach:
                 lambda args: self.change_timer(args, timer_revision),
             ))
         return {"chain": self.luna_chain,
-                "current": lambda: generation == self.generation and not self.muted and not self.closing,
+                "current": lambda: generation == self.generation and not self.closing,
                 "tool": Tools(*tools)}
 
     def change_timer(self, args: dict, revision: int) -> dict:
@@ -171,6 +175,8 @@ class Coach:
             return {"status": "error", "reason": "timer_unavailable"}
         if command.action != "lookup":
             self.timer_changed.set()
+        elif result["timer"]["status"] == "expired":
+            self.expired_timer_lookup = result["timer"]["run_id"]
         return {"status": "ok", **result}
 
     def practice_history(self) -> dict:
@@ -284,7 +290,7 @@ class Coach:
                  "recognition_language_hint": language_hint, "utterance": text}, inspect,
                 **self.luna_options(generation, timer["revision"] if practice.status in {"active", "paused"} else None),
             )
-            current = generation == self.generation and not self.muted and not self.closing
+            current = generation == self.generation and not self.closing
             if not self.closing:
                 self.record_observations(text, decision.observations, practice)
             if not current:
@@ -303,6 +309,17 @@ class Coach:
                 await self.conflict_reply(text, deliver, generation, decision.language, STALE if self.is_stale(practice) else REJECTED)
                 return
 
+            # Preview answers have no action target. A cue for another step requires a commit.
+            target = decision.cue_step_id
+            current_step = context["current_step"]
+            if (not command and decision.policy != "silent" and target
+                    and (not current_step or current_step["id"] != target)):
+                if diagnostics:
+                    diagnostics("cue_step_mismatch", state_version=committed.version)
+                decision = decision.model_copy(update={
+                    "speech": CHECK_STEP[LANGUAGE_INDEX[decision.language]], "card": "",
+                    "policy": "clarify", "diagram": False, "evidence": [],
+                })
             citations = []
             speech, card = spoken(decision.speech.strip()), decision.card.strip()
             if command:
@@ -324,7 +341,7 @@ class Coach:
                         citations.append(citation)
             if decision.policy == "silent" and not command:
                 speech = card = ""
-            elif (live_answered and live_answered() and not command and decision.mode is None
+            elif (live_answered and live_answered(speech) and not command and decision.mode is None
                   and not card and not citations and not decision.diagram):
                 speech = ""
 
@@ -356,7 +373,7 @@ class Coach:
         except (ProviderFailure, Missing) as error:
             if generation == self.generation:
                 await self.send("notice", detail=str(error))
-                if diagnostics and isinstance(error, ProviderFailure) and not self.muted and not self.closing:
+                if diagnostics and isinstance(error, ProviderFailure) and not self.closing:
                     diagnostics("luna_failure")
                     fallback = (
                         "I couldn't finish that answer. Could you ask again?",
@@ -420,7 +437,7 @@ class Coach:
             inspect,
             **self.luna_options(generation),
         )
-        if self.closing or generation != self.generation or self.muted:
+        if self.closing or generation != self.generation:
             return
         if accepted:
             accepted()
@@ -574,7 +591,7 @@ class Coach:
         if decision.policy == "speak" and decision.speech.strip() and decision.cue_step_id == expected:
             return spoken(decision.speech.strip())
         confirmation = COMMAND_COPY[command][LANGUAGE_INDEX[decision.language]]
-        return spoken(f"{confirmation} {cue['instruction']}" if cue else confirmation)
+        return spoken(f"{confirmation} {cue['title']}." if cue else confirmation)
 
     def record_observations(self, text, observations, practice):
         utterance = text.casefold()

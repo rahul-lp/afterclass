@@ -86,8 +86,8 @@ class Decision(BaseModel):
     )
     cue_step_id: Short | None = Field(
         default=None,
-        description="ID of the step the spoken cue refers to after a practice command succeeds. "
-                    "Use null when there is no cue for a specific step.",
+        description="Target step ID for an immediate action, including guidance without a command. "
+                    "Use the resulting step after a command. Use null for previews or general answers.",
     )
     diagram_step_id: Short | None = Field(
         default=None,

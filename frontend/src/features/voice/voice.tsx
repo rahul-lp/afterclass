@@ -536,9 +536,8 @@ export function Voice<P extends { version: number }>(
     if (!session || status !== "listening") return;
     const next = !muted;
     session.stream?.getAudioTracks().forEach((track) => { track.enabled = !next; });
-    if (next) {
-      if (!session.liveRecall) clearNativeReply(session);
-      else stopOutput(session);
+    if (next && session.liveRecall) {
+      stopOutput(session);
       setSpeaking(false);
     }
     if (session.liveRecall && session.nativeOutput) session.nativeOutput.muted = next;

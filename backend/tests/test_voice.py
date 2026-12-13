@@ -411,6 +411,75 @@ class VoiceCheckpointTest(unittest.TestCase):
                 socket.send_json({"type": "end"})
                 client.portal.call(asyncio.sleep, 0.05)
 
+    def test_expiry_during_speech_does_not_replay_late(self):
+        live = ProviderSocket([])
+        with (
+            self.client("b3") as client,
+            patch("app.modules.voice.api.offer", new=AsyncMock(return_value=("live_1", "answer"))),
+            patch("openai.lib._websocket._WebSocketConnect", new=AsyncMock(return_value=live)),
+            patch("app.modules.learning.persistence.now_ms", return_value=100_000) as clock,
+            patch("app.modules.voice.b3.monotonic", return_value=100.0) as elapsed,
+            patch("app.modules.voice.b3.Native.timer_can_speak", return_value=False) as quiet,
+            self.assertLogs("uvicorn.error.afterclass.b3", level="INFO") as logs,
+        ):
+            practice = self.start_practice(client)
+            path = f"/api/v1/learning/practices/{practice['id']}"
+            with client.websocket_connect(
+                f"/api/v1/voice/socket?workshop=paper-folding&practice={practice['id']}", headers=ORIGIN,
+            ) as socket:
+                socket.send_json({"type": "offer", "sdp": "v=0\noffer"})
+                self.assertEqual([socket.receive_json()["type"] for _ in range(2)], ["answer", "ready"])
+                client.post(path + "/timer", json={
+                    "action": "start", "duration_seconds": 2, "revision": 0, "label": None, "preset_id": None,
+                })
+                socket.send_json({"type": "timer_sync"})
+                self.assertEqual(socket.receive_json()["timer"]["status"], "running")
+                elapsed.return_value = 102.0
+                clock.return_value = 102_000
+                socket.send_json({"type": "timer_sync"})
+                self.assertEqual(socket.receive_json()["timer"]["status"], "expired")
+                elapsed.return_value = 117.0
+                quiet.return_value = True
+                socket.send_json({"type": "timer_sync"})
+                for _ in range(50):
+                    if any("reason=stale" in line for line in logs.output):
+                        break
+                    client.portal.call(asyncio.sleep, 0.02)
+                self.assertTrue(any("reason=stale" in line for line in logs.output))
+                self.assertFalse(any(event["type"] == "session.commentary.append" for event in live.sent))
+                self.assertEqual(client.get(path).json()["practice"]["completed_steps"], 0)
+                socket.send_json({"type": "end"})
+                self.assertEqual(socket.receive_json()["type"], "ended")
+
+    def test_uncommitted_next_step_cue_becomes_a_checkpoint_question(self):
+        live = ProviderSocket([
+            {"type": "session.input_transcript.delta", "delta": "It looks close.", "start_ms": 0, "end_ms": 500},
+            {"type": "session.delegation.created", "offset_ms": 600,
+             "delegation": {"target": "client", "id": "check"}},
+        ])
+        with self.client("b3") as client:
+            practice = self.start_practice(client)
+            premature = Decision(language="en", policy="speak", command="none", mode="imitation",
+                                 speech="Begin the next fold.", card="Next fold", diagram=False,
+                                 cue_step_id=practice["steps"][1]["id"])
+            with (
+                patch("app.modules.voice.api.offer", new=AsyncMock(return_value=("live_1", "answer"))),
+                patch("openai.lib._websocket._WebSocketConnect", new=AsyncMock(return_value=live)),
+                patch("app.modules.voice.reasoning.OpenAI.structured", return_value=premature),
+                client.websocket_connect(
+                    f"/api/v1/voice/socket?workshop=paper-folding&practice={practice['id']}", headers=ORIGIN,
+                ) as socket,
+            ):
+                socket.send_json({"type": "offer", "sdp": "v=0\noffer"})
+                events = [socket.receive_json() for _ in range(8)]
+                self.assertEqual([event["type"] for event in events[-2:]], ["guidance", "native_audio"])
+                for event in events[-2:]:
+                    self.assertIn("current step", event["text"])
+                self.assertNotIn("practice", [event["type"] for event in events])
+                socket.send_json({"type": "end"})
+                while socket.receive_json()["type"] != "ended":
+                    pass
+
     def test_b3_checklist_and_silent_handoff(self):
         live = ProviderSocket([
             {"type": "session.input_transcript.delta", "event_id": "first", "delta": "One moment",
@@ -448,17 +517,99 @@ class VoiceCheckpointTest(unittest.TestCase):
                 socket.send_json({"type": "end"})
                 client.portal.call(asyncio.sleep, 0.02)
 
-    def test_b3_only_adds_unmatched_commentary_when_live_has_not_answered(self):
-        for answered in (False, True):
-            with self.subTest(answered=answered), self.client("b3") as client:
+    def test_practice_mute_preserves_pending_and_inflight_commands(self):
+        for phase in ("pending", "inflight"):
+            with self.subTest(phase=phase), self.client("b3") as client:
+                practice = self.start_practice(client)
+                live = ProviderSocket([
+                    {"type": "session.input_transcript.delta", "delta": "Finished.", "start_ms": 0, "end_ms": 600},
+                    {"type": "session.delegation.created", "offset_ms": 700,
+                     "delegation": {"target": "client", "id": "fold"}},
+                ])
+                started = threading.Event()
+                release = asyncio.Event()
+
+                async def decide(*args, **kwargs):
+                    started.set()
+                    await asyncio.wait_for(release.wait(), 3)
+                    return await self.decide(*args, **kwargs)
+
+                with (
+                    patch("app.modules.voice.api.offer", new=AsyncMock(return_value=("live_1", "answer"))),
+                    patch("openai.lib._websocket._WebSocketConnect", new=AsyncMock(return_value=live)),
+                    patch("app.modules.voice.reasoning.OpenAI.structured", side_effect=decide),
+                    client.websocket_connect(
+                        f"/api/v1/voice/socket?workshop=paper-folding&practice={practice['id']}", headers=ORIGIN,
+                    ) as socket,
+                ):
+                    socket.send_json({"type": "offer", "sdp": "v=0\noffer"})
+                    self.assertEqual([socket.receive_json()["type"] for _ in range(4)][-1], "caption")
+                    if phase == "inflight":
+                        self.assertTrue(started.wait(3))
+                    socket.send_json({"type": "mute", "muted": True})
+                    client.portal.call(asyncio.sleep, 0.05)
+                    client.portal.call(release.set)
+                    self.assertTrue(started.wait(3))
+                    for _ in range(100):
+                        if live.sent:
+                            break
+                        client.portal.call(asyncio.sleep, 0.02)
+                    self.assertEqual([item.get("delegation_id") for item in live.sent], ["fold"])
+                    saved = client.get(f"/api/v1/learning/practices/{practice['id']}").json()
+                    self.assertEqual(saved["practice"]["completed_steps"], 1)
+                    socket.send_json({"type": "end"})
+                    while socket.receive_json()["type"] != "ended":
+                        pass
+
+    def test_continuation_retains_original_delegation(self):
+        live = ProviderSocket([
+            {"type": "session.input_transcript.delta", "delta": "I finished", "start_ms": 0, "end_ms": 600},
+            {"type": "session.delegation.created", "offset_ms": 700,
+             "delegation": {"target": "client", "id": "original"}},
+        ])
+        calls = []
+        async def decide(model, contract, prompts, context, inspect, **kwargs):
+            calls.append(context["utterance"])
+            if len(calls) == 1:
+                await live.events.put({"type": "session.input_transcript.delta", "delta": "the fold.",
+                                       "start_ms": 900, "end_ms": 1300})
+                await asyncio.sleep(0.1)
+            return await self.decide(model, contract, prompts, context, inspect, **kwargs)
+
+        with self.client("b3") as client:
+            practice = self.start_practice(client)
+            with (
+                patch("app.modules.voice.api.offer", new=AsyncMock(return_value=("live_1", "answer"))),
+                patch("openai.lib._websocket._WebSocketConnect", new=AsyncMock(return_value=live)),
+                patch("app.modules.voice.reasoning.OpenAI.structured", side_effect=decide),
+                patch("app.modules.voice.b3.TRANSCRIPT_SETTLE_SECONDS", 0.15),
+                client.websocket_connect(
+                    f"/api/v1/voice/socket?workshop=paper-folding&practice={practice['id']}", headers=ORIGIN,
+                ) as socket,
+            ):
+                socket.send_json({"type": "offer", "sdp": "v=0\noffer"})
+                for _ in range(100):
+                    if live.sent:
+                        break
+                    client.portal.call(asyncio.sleep, 0.02)
+                self.assertEqual(calls, ["I finished", "I finished the fold."])
+                self.assertEqual([item.get("delegation_id") for item in live.sent], ["original"])
+                socket.send_json({"type": "end"})
+                while socket.receive_json()["type"] != "ended":
+                    pass
+
+    def test_b3_only_suppresses_duplicate_unmatched_commentary(self):
+        for direct in ("", "Great!", "Let me check.", "Let’s move on."):
+            answered = direct == "Great!"
+            with self.subTest(direct=direct), self.client("b3") as client:
                 live = ProviderSocket([
                     {"type": "session.input_transcript.delta", "event_id": "user", "delta": "Sounds good.",
                      "start_ms": 0, "end_ms": 600},
-                    *([{"type": "session.output_transcript.delta", "event_id": "direct", "delta": "Great!",
-                        "start_ms": 700, "end_ms": 1000}] if answered else []),
+                    *([{"type": "session.output_transcript.delta", "event_id": "direct", "delta": direct,
+                        "start_ms": 700, "end_ms": 1000}] if direct else []),
                 ])
                 practice = self.start_practice(client)
-                decision = Decision(language="en", policy="speak", command="none", mode=None, speech="Great!",
+                decision = Decision(language="en", policy="speak", command="none", mode=None, speech="Great!" if answered else "Check the corners first.",
                                     card="", diagram=False)
                 with (
                     patch("app.modules.voice.api.offer", new=AsyncMock(return_value=("live_1", "v=0\nanswer"))),
@@ -470,7 +621,7 @@ class VoiceCheckpointTest(unittest.TestCase):
                     ) as socket,
                 ):
                     socket.send_json({"type": "offer", "sdp": "v=0\noffer"})
-                    types = [socket.receive_json()["type"] for _ in range(8)]
+                    types = [socket.receive_json()["type"] for _ in range(9 if direct and not answered else 8)]
                     if answered:
                         self.assertIn("live_practice_delta", types)
                         self.assertEqual(types[-1], "settled")
@@ -754,13 +905,14 @@ class VoiceCheckpointTest(unittest.TestCase):
                                  json={"activity_id": "fold-a-kite-base"}).json()
             self.assertEqual(repeat["focus"], "Check the tips before pressing.")
 
-    def test_new_pour_over_attempt_has_six_steps_and_tastes_in_reflection(self):
+    def test_new_pour_over_attempt_has_quick_setup_and_tastes_in_reflection(self):
         with self.client() as client:
             client.post("/api/v1/learning/identity")
             practice = client.post("/api/v1/learning/workshops/pour-over/practices",
                                    json={"activity_id": "brew-a-balanced-cup"}).json()
-            self.assertEqual(len(practice["steps"]), 6)
-            self.assertEqual(practice["steps"][-1]["id"], "finish-drawdown")
+            self.assertEqual([step["id"] for step in practice["steps"]], [
+                "prepare-brewer", "wet-bed", "pour-to-150", "pour-to-250",
+            ])
             resource = f"/api/v1/learning/practices/{practice['id']}"
             practice = client.post(f"{resource}/prepare", json={"version": practice["version"]}).json()
             for step in practice["steps"]:

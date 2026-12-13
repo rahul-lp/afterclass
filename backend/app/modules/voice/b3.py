@@ -28,7 +28,9 @@ CONTINUATION_SECONDS = 8
 CONTINUATION_GAP_MS = 1800
 LATE_DELEGATION_MS = 5000
 DELEGATION_WAIT_SECONDS = 2
+REPLY_GRACE_SECONDS = 0.25
 PLAYBACK_SIGNAL_SECONDS = 6
+TIMER_CUE_WINDOW_SECONDS = 3
 
 
 @dataclass
@@ -42,7 +44,7 @@ class NativeTurn:
     last_fragment_at: float = 0
     delegation_id: str | None = None
     delegated: asyncio.Event = field(default_factory=asyncio.Event)
-    untimed_output: bool = False
+    live_text: str = ""
     committed_action: bool = False
     tool_answer: str | None = None
     wrap_reply: bool = False
@@ -107,7 +109,6 @@ class Native:
         self.checkpoint_started = monotonic()
         self.seen: dict[str, None] = {}
         self.finalized_end = -1
-        self.latest_live_transcript_end = -1
         self.live_entry = 0
         self.live_entry_end: int | None = None
         self.screen = (practice_screen(initial_practice, coach.viewed_step_id(initial_practice), initial_wrap)
@@ -166,7 +167,9 @@ class Native:
                 self.coach.sync_wrap(self.speak)
             if kind == "mute":
                 self.coach.muted = event.get("muted") is True
-                if self.coach.muted:
+                # Practice mute only stops new input. Keep accepted audio and handoffs alive.
+                self.log("microphone_changed", muted=self.coach.muted, pending_fragments=len(self.pending))
+                if self.coach.muted and not self.coach.practice_id:
                     self.pending.clear()
                     self.early_delegation = None
                     await self.break_playback("mute")
@@ -219,6 +222,7 @@ class Native:
     async def watch_practice_timer(self):
         last = None
         cue = None
+        deadline = None
         changed = self.coach.timer_changed
         while not self.coach.closing:
             changed.clear()
@@ -227,7 +231,10 @@ class Native:
             key = (timer["run_id"], timer["revision"], timer["status"])
             if key != last:
                 if timer["status"] == "expired" and last and last[0] == key[0] and last[2] == "running":
-                    cue = (key[0], monotonic())
+                    cue = (self.coach.generation, (self.screen or {}).get("version"))
+                elif timer["status"] == "running":
+                    deadline = monotonic() + timer["remaining_ms"] / 1000
+                    cue = None
                 else:
                     cue = None
                 last = key
@@ -239,11 +246,25 @@ class Native:
                         delegation_id=None, event_id=uuid4().hex,
                     )
                     self.log("practice_timer_synced", status=timer["status"], revision=timer["revision"])
-            if cue and monotonic() - cue[1] > 20:
-                cue = None
+            if cue:
+                # The display always gets expiry. A spoken reminder has a short useful life.
+                reason = None
+                if deadline is None or monotonic() - deadline >= TIMER_CUE_WINDOW_SECONDS:
+                    reason = "stale"
+                elif cue[0] != self.coach.generation:
+                    reason = "new_turn"
+                elif cue[1] != (self.screen or {}).get("version"):
+                    reason = "practice_changed"
+                elif self.coach.expired_timer_lookup == timer["run_id"]:
+                    reason = "answered_by_lookup"
+                if reason:
+                    self.log("practice_timer_cue_skipped", reason=reason, revision=timer["revision"])
+                    cue = None
             if cue and self.timer_can_speak():
                 with self.coach.sessions.begin() as db:
-                    claimed = self.coach.service(db).history.claim_timer_cue(self.coach.practice_id, cue[0])
+                    service = self.coach.service(db)
+                    claimed = (service.get(self.coach.practice_id).version == cue[1]
+                               and service.history.claim_timer_cue(self.coach.practice_id, timer["run_id"]))
                 cue = None
                 if claimed:
                     language = self.coach.language
@@ -312,7 +333,7 @@ class Native:
             if turn.wrap_version is not None and (not review or review["version"] != turn.wrap_version):
                 self.log("wrap_speech_superseded", wrap_version=turn.wrap_version)
                 return "text_only"
-        if generation != self.coach.generation or self.coach.muted:
+        if generation != self.coach.generation or self.coach.ended:
             return "text_only"
         reply_id = uuid4().hex
         self.playback = (generation, reply_id)
@@ -328,10 +349,10 @@ class Native:
                  wrap_stage=review["stage"] if review else None, wrap_version=review["version"] if review else None,
                  path="matched_commentary" if delegation is not None else "unscoped_continuation")
         await self.coach.send("native_audio", generation=generation, reply_id=reply_id, text=speech)
-        if self.playback != (generation, reply_id) or generation != self.coach.generation or self.coach.muted:
+        if self.playback != (generation, reply_id) or generation != self.coach.generation or self.coach.ended:
             return "interrupted"
-        if delegation is None and turn and not (turn.committed_action or turn.tool_answer) and self.live_output_seen(turn):
-            self.log("speech_skipped", reply=reply_id, reason="live_already_spoke")
+        if delegation is None and turn and self.live_duplicate(turn, speech):
+            self.log("speech_skipped", reply=reply_id, reason="duplicate_live_text")
             self.playback = None
             return "text_only"
         commentary = speech[:1200]
@@ -346,7 +367,8 @@ class Native:
             commentary = (
                 "If the learner is still waiting for your answer to their latest turn, continue naturally "
                 "using the following verified update. Preserve the meaning and specifics. "
-                "Stay quiet if you already answered or the learner has moved on.\n\n" + commentary
+                "An acknowledgement or promise alone is not an answer. Correct conflicting advice. "
+                "Stay quiet if you already gave equivalent guidance or the learner has moved on.\n\n" + commentary
             )
         self.coach.diagnostic("commentary_text", reply=reply_id, utterance=self.caption_id if turn else None,
                               approved_speech=speech, commentary=commentary)
@@ -355,8 +377,16 @@ class Native:
         self.playback_timer = asyncio.create_task(self.check_playback(generation, reply_id))
         return "submitted"
 
-    def live_output_seen(self, turn):
-        return turn.untimed_output or self.latest_live_transcript_end > turn.start_ms
+    @staticmethod
+    def live_duplicate(turn, speech):
+        # An acknowledgement or a different answer cannot prove delivery.
+        def normalize(text):
+            return " ".join(text.casefold().split()).rstrip(".!?।")
+
+        if turn.delegation_id or turn.tool_answer or turn.committed_action:
+            return False
+        expected = normalize(speech)
+        return bool(expected) and normalize(turn.live_text) == expected
 
     def report_delivery(self):
         if self.playback and {"output_transcript", "first_audio"} <= self.browser_events:
@@ -415,7 +445,7 @@ class Native:
         settle_reason = "stop_phrase" if immediate_stop else "delegated_idle" if candidate.delegation_id else "idle"
         if not immediate_stop:
             await asyncio.sleep(TRANSCRIPT_SETTLE_SECONDS if candidate.delegation_id else UNDELEGATED_SETTLE_SECONDS)
-        if not self.pending or self.coach.muted:
+        if not self.pending or self.coach.closing:
             return
         turn = self.turn
         if turn is not candidate:
@@ -443,27 +473,30 @@ class Native:
                 self.finalized_end = max(self.finalized_end, turn.end_ms)
                 self.pending.clear()
 
-        async def wait_for_delegation():
+        async def wait_for_delegation(*, reply_ready=False):
             if not turn.delegated.is_set():
                 try:
                     budget = DELEGATION_WAIT_SECONDS + (0.5 if turn.committed_action else 0)
                     remaining = budget - (monotonic() - turn.settled_at)
+                    # Preserve the original deadline for silent handoffs.
+                    if reply_ready:
+                        remaining = min(remaining, REPLY_GRACE_SECONDS)
                     await asyncio.wait_for(turn.delegated.wait(), timeout=max(0, remaining))
                 except TimeoutError:
                     self.log("delegation_timeout", generation_at_settle=turn.generation)
 
         async def deliver(speech, language, generation):
-            await wait_for_delegation()
-            if not turn.delegation_id and not (turn.committed_action or turn.tool_answer) and self.live_output_seen(turn):
-                self.log("speech_skipped", turn_generation=turn.generation, reason="live_already_spoke")
+            await wait_for_delegation(reply_ready=True)
+            if self.live_duplicate(turn, speech):
+                self.log("speech_skipped", turn_generation=turn.generation, reason="duplicate_live_text")
                 return "text_only"
             return await self.speak(speech, language, generation, turn.delegation_id, turn=turn)
 
         async def no_speech():
-            if turn.generation != self.coach.generation or self.coach.muted:
+            if turn.generation != self.coach.generation or self.coach.closing:
                 return
             await wait_for_delegation()
-            if turn.delegation_id and turn.generation == self.coach.generation and not self.coach.muted:
+            if turn.delegation_id and turn.generation == self.coach.generation and not self.coach.closing:
                 await self.live.session.thinking.append(
                     content="This handoff has finished without a learner-facing update. "
                             "Do not repeat a progress acknowledgement or imply the work is still pending.",
@@ -488,8 +521,7 @@ class Native:
         if turn.generation == self.coach.generation:
             self.log("luna_dispatch", utterance=utterance_id)
             self.coach.launch(text, deliver, turn.generation, accepted=accepted, diagnostics=diagnostics,
-                              live_answered=lambda: not (turn.delegation_id or turn.tool_answer)
-                              and self.live_output_seen(turn),
+                              live_answered=lambda speech: self.live_duplicate(turn, speech),
                               no_speech=no_speech)
 
     async def provider_events(self, live):
@@ -530,6 +562,13 @@ class Native:
                         self.checkpoint_started = monotonic()
                         first_received = previous.first_fragment_at if continuing else received_at
                         self.turn = NativeTurn(self.coach.generation, start, end, first_fragment_at=first_received)
+                        if continuing and previous:
+                            self.turn.start_ms = previous.start_ms
+                            self.turn.live_text = previous.live_text
+                            if previous.delegation_id:
+                                self.turn.delegation_id = previous.delegation_id
+                                self.turn.delegated.set()
+                                self.log("delegation_inherited", utterance=self.caption_id)
                         early, self.early_delegation = self.early_delegation, None
                         if early:
                             self.accept_delegation(*early)
@@ -549,7 +588,7 @@ class Native:
                 identifier, offset = delegation.get("id"), event.get("offset_ms")
                 if delegation.get("target") == "client" and isinstance(identifier, str) and type(offset) is int:
                     self.log("delegation_received", offset_ms=offset)
-                    if not self.coach.muted:
+                    if not self.coach.muted or self.pending:
                         self.accept_delegation(identifier, offset)
             elif kind in ("session.commentary.appended", "session.instructions.appended"):
                 source = event.get("client_event_id")
@@ -591,12 +630,8 @@ class Native:
 
         self.last_voice_activity = monotonic()
 
-        if not known_source:
-            if type(end) is int or type(start) is int:
-                self.latest_live_transcript_end = max(self.latest_live_transcript_end,
-                                                      end if type(end) is int else start)
-            elif self.turn:
-                self.turn.untimed_output = True
+        if not known_source and self.turn and (type(end) is not int or end > self.turn.start_ms):
+            self.turn.live_text = (self.turn.live_text + delta)[:2400]
         if known_source:
             route = "matched_reply" if gate == (self.coach.generation, source) else "older_reply"
         else:

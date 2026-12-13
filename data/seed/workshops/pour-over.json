@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "pour-over",
   "title": "Pour-over coffee: from bloom to balanced cup",
-  "description": "Coffee educator Arun Mehta led this workshop on 21 November 2026. The group read a bag label together and chose a medium-light washed coffee from Chikmagalur, Karnataka. Arun explained how he uses the roast level, roast date, origin, processing method, and tasting notes to choose a coffee. He described the apple-like brightness he was looking for and asked learners to judge the cup as it cooled. He then demonstrated a medium-fine starting grind with a Timemore Chestnut C2, and discussed how to order coffee ground for a V60.\n\nThe group used a Hario V60, 15 g of coffee, and 250 g of brew water at approximately 93–95°C. They seated the paper in the dripper, rinsed it over the server, discarded the rinse water, added the coffee, and gently levelled the bed. They started the timer with a 45 g bloom and watched the grounds darken as gas escaped. At about 0:45 they poured in small circles to 150 g total. When the water fell close to the bed, they poured to 250 g total and let it drain.\n\nThe group tasted the brew warm and again as it cooled. Arun compared a pleasantly bright cup with a thin, sharply sour cup, a drying cup, and a balanced cup that was simply too weak. The closing Q&A covered brewing without a scale, thermometer, or grinder, and how to decide which single change to make in the next brew.",
+  "description": "Coffee educator Arun Mehta led this workshop on 21 November 2026. Arun demonstrated how to set up a V60 and brew a balanced cup with a medium-fine grind.\n\nThe group used a Hario V60, 15 g of coffee, and 250 g of brew water at approximately 93–95°C. They seated the paper in the dripper, rinsed it over the server, discarded the rinse water, added the coffee, and gently levelled the bed. They started the timer with a 45 g bloom and watched the grounds darken as gas escaped. At about 0:45 they poured in small circles to 150 g total. When the water fell close to the bed, they poured to 250 g total and let it drain.\n\nThe group tasted the brew warm and again as it cooled. Arun compared a pleasantly bright cup with a thin, sharply sour cup, a drying cup, and a balanced cup that was simply too weak. The closing Q&A covered brewing without a scale, thermometer, or grinder, and how to decide which single change to make in the next brew.",
   "craft": "Coffee brewing",
   "instructor_name": "Arun Mehta",
   "illustrative": true,
@@ -432,9 +432,9 @@
     {
       "id": "brew-a-balanced-cup",
       "title": "Brew a complete pour-over coffee",
-      "description": "Choose beans, set the grind, and brew a single V60 cup using 15 g of coffee and 250 g of water. Follow the bloom and two pulses, then compare the cup as it cools and plan one adjustment for your next brew.",
+      "description": "Set up the dripper and brew a single V60 cup using 15 g of coffee and 250 g of water. Follow the bloom and two pulses, then compare the cup as it cools and plan one adjustment for your next brew.",
       "materials": [
-        "15 g medium-light coffee, whole bean or ground for V60",
+        "15 g coffee, whole beans or medium-fine grounds",
         "250 g brewing water plus extra for rinsing",
         "One cone paper filter"
       ],
@@ -450,44 +450,17 @@
       "reflection_question": "Swirl the cup gently. Once it’s cool enough to sip, what stands out in the flavour or mouthfeel?",
       "steps": [
         {
-          "id": "select-beans",
-          "title": "Choose the coffee and grind",
-          "instruction": "Check the bag for roast level, date, origin, process, and tasting notes. For the workshop recipe, start with a medium-light roast and a medium-fine grind. On a Timemore Chestnut C2, try 20 clicks from gently closed. If buying pre-ground coffee, ask for a V60 or pour-over grind.",
-          "checkpoint": "You know which coffee you’re using and have noted its grind setting or the label on the bag.",
+          "id": "prepare-brewer",
+          "title": "Set up the brew",
+          "instruction": "Use 15 g of coffee. If you have whole beans, grind them medium-fine. Heat 250 g of water to 93–95°C, plus extra for rinsing. Set the V60 on a stable heatproof mug or server. Rinse the paper filter with hot water and discard the rinse water. Add the grounds, level the bed and zero your scale if using one.",
+          "checkpoint": "The rinse water is gone and the coffee bed is level, ready for the bloom.",
           "knowledge_ids": [
-            "choose-beans",
             "grind-size",
-            "c2-setting",
-            "pre-ground-qa"
-          ]
-        },
-        {
-          "id": "check-recipe",
-          "title": "Measure coffee and water",
-          "instruction": "Set aside 15 g of coffee and 250 g of brew water, plus extra water for rinsing. For this roast aim for 93–95°C. If you have no thermometer, boil fresh water and let the vigorous bubbling settle. If you have no scale, use a pre-weighed dose if possible and measure about 250 mL of brew water with a jug.",
-          "checkpoint": "Dose, water and equipment are ready.",
-          "knowledge_ids": [
             "recipe-ratio",
-            "grind-size",
             "water-temperature",
-            "scale-alternative",
-            "kettle-alternative",
-            "hot-water-safety",
-            "filter-and-kettle-qa"
-          ]
-        },
-        {
-          "id": "seat-filter",
-          "title": "Rinse the filter and level the coffee",
-          "instruction": "Set the V60 on a stable heatproof server. Fold the seam if there is one, then open and seat the paper inside the dripper. Rinse it with hot water until it fits snugly. Lift the dripper safely and discard the rinse water. Add the grounds, gently shake the dripper to level the bed, then tare the assembled brewer if using a scale.",
-          "checkpoint": "The rinse water is gone, the bed looks flat, and the scale reads zero if you use one.",
-          "knowledge_ids": [
             "rinse-filter",
-            "hot-water-safety",
-            "filter-and-kettle-qa",
-            "recipe-ratio",
-            "grind-size",
-            "level-bed"
+            "level-bed",
+            "hot-water-safety"
           ]
         },
         {
@@ -506,23 +479,25 @@
         },
         {
           "id": "pour-to-150",
-          "title": "Make the two main pours",
-          "instruction": "At about 0:45, pour gently in small circles over the coffee bed until you reach 150 g total, including the bloom (about 105 mL added with a jug). Let the water fall close to the bed while the grounds are still wet. Then add the final 100 g or about 100 mL to reach 250 g total. Watch the water level to time the second pour.",
-          "checkpoint": "You reached about 250 g total, kept the bed wet between pours, and avoided digging a deep crater.",
+          "title": "First pour and drain",
+          "instruction": "At 45 seconds, pour gently in small circles to reach 150 g total, including the bloom (add about 105 mL with a jug). Let the water drain until it sits just above the grounds. Keep the bed wet for the second pour.",
+          "checkpoint": "You’ve poured 150 g in total and the water is just above the coffee bed.",
           "knowledge_ids": [
             "first-pulse",
             "pour-height",
             "pour-pattern",
             "pour-wall-qa",
-            "second-pulse"
+            "stalled-bed"
           ]
         },
         {
-          "id": "finish-drawdown",
-          "title": "Let the coffee drain",
-          "instruction": "Wait until the flow slows to occasional drops, note the total time and remove the dripper safely.",
-          "checkpoint": "Record elapsed time; 2:30–3:30 is a reference, not a requirement.",
+          "id": "pour-to-250",
+          "title": "Second pour",
+          "instruction": "Pour the final 100 g (about 100 mL) in gentle circles to reach 250 g total. When the flow slows to occasional drops, note the brew time and carefully remove the dripper.",
+          "checkpoint": "You’ve poured 250 g in total and the coffee is ready to cool.",
           "knowledge_ids": [
+            "second-pulse",
+            "pour-pattern",
             "drawdown",
             "stalled-bed",
             "uneven-bed",
