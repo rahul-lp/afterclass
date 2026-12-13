@@ -13,7 +13,7 @@ export default function Home() {
       {process.env.AFTERCLASS_DEMO_PROFILES === "1" && <ProfileSwitcher />}
     </header>
     <div className="welcome-strip">
-      <h1>Make time<br />to <em>try.</em></h1>
+      <h1 className="explore-title">Make time to <em>try.</em></h1>
       <p>Your workshops. Your own pace.</p>
     </div>
     <HomeHistory />
