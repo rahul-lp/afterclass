@@ -29,12 +29,25 @@ class KnowledgeSeed(SeedModel):
     locator: Text | None = None
 
 
+class TimerPreset(SeedModel):
+    id: Slug
+    label: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+    duration_seconds: Annotated[int, Field(ge=1, le=86400)]
+
+
 class StepSeed(SeedModel):
     id: Slug
     title: Text
     instruction: Text
     checkpoint: Text | None = None
     knowledge_ids: list[Slug] = Field(default_factory=list)
+    timer_presets: list[TimerPreset] = Field(default_factory=list, max_length=5, exclude_if=lambda presets: not presets)
+
+    @model_validator(mode="after")
+    def unique_timer_presets(self) -> Self:
+        if len({preset.id for preset in self.timer_presets}) != len(self.timer_presets):
+            raise ValueError("Timer preset IDs must be unique within a step")
+        return self
 
 
 class ActivitySeed(SeedModel):

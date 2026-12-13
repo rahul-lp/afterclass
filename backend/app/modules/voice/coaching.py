@@ -6,6 +6,7 @@ from time import monotonic
 from uuid import uuid4
 
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.websockets import WebSocket, WebSocketDisconnect
 from websockets.exceptions import WebSocketException
@@ -15,6 +16,7 @@ from app.modules.learning.models import Conflict, Missing, Practice
 from app.modules.learning.persistence import ObservationRow, SqlLearningRepository
 from app.modules.learning.recall import citation_for
 from app.modules.learning.service import LearningService
+from app.modules.learning.timer import TimerCommand
 from app.modules.learning.wrap import WrapCommand, apply_wrap, get_wrap, view_wrap
 
 from .answers import (
@@ -24,7 +26,8 @@ from .diagrams import Diagrams
 from .ending import IMMEDIATE, message
 from .luna_chain import LunaChain
 from .practice_context import active_step, practice_context, practice_screen
-from .reasoning import Decision, OpenAI, ProviderFailure, WrapDecision
+from .reasoning import Decision, OpenAI, ProviderFailure, WrapDecision, strict_schema
+from .response_tools import ResponseTool, Tools, read_tool
 from .settings import VoiceSettings
 
 LOGGER = logging.getLogger(__name__)
@@ -68,6 +71,7 @@ class Coach:
         self.closing = False
         self.ended = False
         self.closed_signal = asyncio.Event()
+        self.timer_changed = asyncio.Event()
         self.close_timer: asyncio.Task | None = None
         self.announced_wrap = False
         self.language = "en"
@@ -133,11 +137,49 @@ class Coach:
         if self.luna_chain:
             await self.luna_chain.close()
 
-    def luna_options(self, generation: int) -> dict:
-        if self.luna_chain is None:
-            return {}
+    def luna_options(self, generation: int, timer_revision: int | None = None) -> dict:
+        tools = [read_tool(
+            "get_practice_history",
+            "Read the learner's saved practice history for this workshop. Use for questions about "
+            "completed counts, previous attempts, observations, journals, or next-session plans.",
+            self.practice_history,
+        )]
+        if timer_revision is not None:
+            tools.append(ResponseTool(
+                "practice_timer",
+                "Control or read the current practice countdown. One running or paused timer at a time. "
+                "Use an explicit duration or a preset from the active step for start. "
+                "If another timer is active, explain the conflict and ask before stopping it.",
+                strict_schema(TimerCommand),
+                lambda args: self.change_timer(args, timer_revision),
+            ))
         return {"chain": self.luna_chain,
-                "current": lambda: generation == self.generation and not self.muted and not self.closing}
+                "current": lambda: generation == self.generation and not self.muted and not self.closing,
+                "tool": Tools(*tools)}
+
+    def change_timer(self, args: dict, revision: int) -> dict:
+        try:
+            command = TimerCommand.model_validate(args)
+        except ValueError:
+            return {"status": "error", "reason": "invalid_timer_request"}
+        try:
+            with self.sessions.begin() as db:
+                result = self.service(db).history.change_timer(self.practice_id, command, revision)
+        except Conflict as error:
+            return {"status": "error", "reason": str(error)}
+        except (Missing, SQLAlchemyError):
+            return {"status": "error", "reason": "timer_unavailable"}
+        if command.action != "lookup":
+            self.timer_changed.set()
+        return {"status": "ok", **result}
+
+    def practice_history(self) -> dict:
+        try:
+            with self.sessions() as db:
+                return {"status": "ok", **self.service(db).practice_history(self.workshop_id, self.practice_id)}
+        except (Missing, SQLAlchemyError) as error:
+            LOGGER.info("Practice history unavailable reason=%s", type(error).__name__)
+            return {"status": "error", "reason": "history_unavailable"}
 
     def launch(self, text: str, deliver, generation: int, *, language_hint=None, accepted=None, diagnostics=None,
                live_answered=None, no_speech=None):
@@ -188,7 +230,7 @@ class Coach:
                             cached_tokens=input_details.get("cached_tokens"), output_tokens=usage.get("output_tokens"),
                             transport=data.get("transport"), chained=data.get("chained"),
                             input_bytes=data.get("input_bytes"), chain_reseeded=data.get("chain_reseeded", False),
-                            chain_fallback=data.get("chain_fallback", False))
+                            chain_fallback=data.get("chain_fallback", False), tool=data.get("tool"))
             if diagnostics and data["stage"] == "orchestration" and "policy" in data:
                 diagnostics("coach_policy", policy=data["policy"])
             if diagnostics and data["stage"] == "orchestration" and data["operation"] == "wrap_turn":
@@ -215,6 +257,8 @@ class Coach:
 
             with self.sessions() as db:
                 context = practice_context(db, practice)
+                timer = self.service(db).history.timer(practice.id)
+            context["timer"] = {key: timer[key] for key in ("status", "label", "revision")}
             viewed_id = self.viewed_step_id(practice)
             context["screen"] = practice_screen(practice, viewed_id)["screen"]
             if viewed_id and context["screen"] == "practice_step":
@@ -238,7 +282,7 @@ class Coach:
                  "workshop_brief": workshop_brief(workshop, practice.activity_id), "sources": source_context(items),
                  "practice": context, "recent": self.dialogue[-12:], "language": self.language,
                  "recognition_language_hint": language_hint, "utterance": text}, inspect,
-                **self.luna_options(generation),
+                **self.luna_options(generation, timer["revision"] if practice.status in {"active", "paused"} else None),
             )
             current = generation == self.generation and not self.muted and not self.closing
             if not self.closing:

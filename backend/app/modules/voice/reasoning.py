@@ -13,6 +13,7 @@ from app.modules.learning.wrap import JournalDraft
 from pydantic import BaseModel, Field, StringConstraints
 
 from .luna_chain import LunaChain
+from .response_tools import Tools
 
 LOGGER = logging.getLogger(__name__)
 PROMPTS = Path(__file__).resolve().parents[2] / "prompts"
@@ -168,7 +169,7 @@ class OpenAI:
 
     async def structured[T: BaseModel](
         self, model: str, contract: type[T], fragments: tuple[str, ...], context: dict, inspect: Inspect,
-        *, chain: LunaChain | None = None, current: Callable[[], bool] | None = None,
+        *, chain: LunaChain | None = None, current: Callable[[], bool] | None = None, tool: Tools | None = None,
     ) -> T:
         prompt, hashes = compose(*fragments)
         name = contract.__name__
@@ -180,21 +181,36 @@ class OpenAI:
                                 "schema": strict_schema(contract)}},
             "max_output_tokens": 3000 if contract is Diagram else 2000 if contract is Decision else 1400,
         }
+        if tool is not None:
+            options.update(tool.options())
         started = time.monotonic()
         chained = None
         if chain is not None and current is not None:
             chained = await chain.create(name, prompt, context, options, current,
-                                         lambda result: validated_response(contract, result))
+                                         lambda result: validated_response(contract, result), tool)
         try:
             if chained is not None:
                 result, parsed, metrics = chained
             else:
                 body = json.dumps(context, ensure_ascii=False)
                 result = await self.client.responses.create(**options, instructions=prompt, input=body)
-                parsed = validated_response(contract, result)
                 metrics = {"transport": "responses_http", "chained": False,
                            "chain_fallback": chain is not None,
                            "input_bytes": len(prompt.encode()) + len(body.encode())}
+                if tool is not None and current is not None:
+                    output = tool.output(result, current)
+                    if output is not None:
+                        tool_name, item = output
+                        # With store=False the HTTP path replays the current turn and its typed output.
+                        replay = [{"role": "user", "content": body},
+                                  *[item.model_dump(mode="json", exclude_none=True) for item in result.output],
+                                  item]
+                        result = await self.client.responses.create(
+                            **options, instructions=prompt, input=replay, tool_choice="none",
+                        )
+                        metrics["tool"] = tool_name
+                        metrics["input_bytes"] += len(item["output"].encode())
+                parsed = validated_response(contract, result)
         except APIError as error:
             raise provider_failure(error, name) from error
         duration = round((time.monotonic() - started) * 1000)

@@ -3,8 +3,8 @@ import type { NextRequest } from "next/server";
 type Context = { params: Promise<{ path: string[] }> };
 
 const endpoints: Record<string, RegExp> = {
-  GET: /^(home|identity\/profiles|workshops\/[a-z0-9-]+|practices\/[a-z0-9-]+(?:\/(?:visual|reflection))?)$/,
-  POST: /^(identity(?:\/profiles)?|workshops\/[a-z0-9-]+\/(recall|practices)|practices\/[a-z0-9-]+\/(prepare|complete-step|transition|revise-plan|reflection|visual))$/,
+  GET: /^(home|identity\/profiles|workshops\/[a-z0-9-]+|practices\/[a-z0-9-]+(?:\/(?:visual|reflection|timer))?)$/,
+  POST: /^(identity(?:\/profiles)?|workshops\/[a-z0-9-]+\/(recall|practices)|practices\/[a-z0-9-]+\/(prepare|complete-step|transition|revise-plan|reflection|visual|timer))$/,
   PUT: /^practices\/[a-z0-9-]+\/(journal|equipment)$/,
 };
 

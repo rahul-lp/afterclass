@@ -11,9 +11,93 @@ from app.modules.voice.answers import ignore_inspection
 from app.modules.voice.b3 import offer
 from app.modules.voice.reasoning import Diagram, OpenAI, ProviderFailure
 from app.modules.voice.luna_chain import LunaChain
+from app.modules.voice.response_tools import Tools, read_tool
+from app.modules.voice.response_tools import ResponseTool
+from app.modules.learning.timer import TimerCommand
+from app.modules.voice.reasoning import strict_schema
 
 
 class OpenAISDKTest(IsolatedAsyncioTestCase):
+    def test_timer_schema_lists_actions_and_sdk_retry_does_not_repeat_a_write(self):
+        execute = Mock(return_value={"outcome": "started"})
+        tools = Tools(ResponseTool("practice_timer", "Control a timer", strict_schema(TimerCommand), execute))
+        params = tools.options()["tools"][0]["parameters"]
+        self.assertEqual(params["properties"]["action"]["enum"], ["start", "pause", "resume", "stop", "lookup"])
+        self.assertFalse(params["additionalProperties"])
+        args = {"action": "start", "duration_seconds": 20, "label": None, "preset_id": None}
+        for identifier in ("first", "retry"):
+            call = SimpleNamespace(type="function_call", call_id=identifier, name="practice_timer",
+                                   arguments=json.dumps(args))
+            name, item = tools.output(SimpleNamespace(status="completed", output=[call]), lambda: True)
+            self.assertEqual((name, item["call_id"], json.loads(item["output"])["outcome"]),
+                             ("practice_timer", identifier, "started"))
+        execute.assert_called_once_with(args)
+
+    async def test_luna_tool_round_uses_the_call_response_as_parent_and_chains_from_the_answer(self):
+        def completion(identifier, items):
+            response = SimpleNamespace(id=identifier, status="completed", output=items)
+            return SimpleNamespace(type="response.completed", response=response)
+
+        tool_call = SimpleNamespace(type="function_call", name="get_practice_history",
+                                    arguments="{}", call_id="call_history")
+        socket = SimpleNamespace(
+            response=SimpleNamespace(create=AsyncMock()),
+            recv=AsyncMock(side_effect=[
+                completion("resp_tool", [tool_call]),
+                completion("resp_answer", []),
+                completion("resp_next", []),
+            ]),
+            close=AsyncMock(),
+        )
+        client = SimpleNamespace(responses=SimpleNamespace(connect=Mock(return_value=SimpleNamespace(
+            enter=AsyncMock(return_value=socket),
+        ))))
+        chain = LunaChain(client)
+        read = Mock(return_value={"summary": {"completed_count": 3}})
+        tool = Tools(read_tool("get_practice_history", "Read workshop history", read))
+        context = {"utterance": "How many?", "sources": [], "recent": []}
+        options = {"store": False, **tool.options()}
+        _, _, metrics = await chain.create("Decision", "Practice", context, options, lambda: True,
+                                           lambda result: result.id, tool)
+        await chain.create("Decision", "Practice", {**context, "utterance": "And last time?"}, options,
+                           lambda: True, lambda result: result.id, tool)
+        calls = [call.kwargs for call in socket.response.create.await_args_list]
+        self.assertEqual([call["previous_response_id"] for call in calls], [None, "resp_tool", "resp_answer"])
+        self.assertEqual(calls[1]["tool_choice"], "none")
+        self.assertEqual(calls[1]["input"], [{"type": "function_call_output", "call_id": "call_history",
+                                             "output": json.dumps(read.return_value)}])
+        self.assertEqual(metrics["tool"], "get_practice_history")
+        read.assert_called_once_with()
+        await chain.close()
+
+    async def test_stateless_sdk_replays_the_function_call_and_result(self):
+        requests = []
+
+        def respond(request):
+            requests.append(json.loads(request.content))
+            output = [{"type": "function_call", "name": "get_practice_history",
+                       "call_id": "call_history", "arguments": "{}"}]
+            if len(requests) == 2:
+                output = [{"type": "message", "content": [
+                    {"type": "output_text", "text": json.dumps({"svg": "<svg/>", "alt": "Three attempts"})},
+                ]}]
+            return httpx2.Response(200, json={"status": "completed", "output": output})
+
+        async with AsyncOpenAI(api_key="test-key", base_url="https://test.invalid/v1", max_retries=0,
+                               http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(respond))) as sdk:
+            result = await OpenAI(sdk).structured(
+                "gpt-6-luna", Diagram, ("presentation/diagram.md",), {"utterance": "How many?"},
+                ignore_inspection, current=lambda: True,
+                tool=Tools(read_tool("get_practice_history", "History", lambda: {"completed_count": 3})),
+            )
+        self.assertEqual(result.alt, "Three attempts")
+        self.assertFalse(requests[0]["store"])
+        self.assertEqual(requests[1]["tool_choice"], "none")
+        self.assertEqual(requests[1]["input"][1]["type"], "function_call")
+        self.assertEqual(requests[1]["input"][2], {"type": "function_call_output", "call_id": "call_history",
+                                                   "output": '{"completed_count": 3}'})
+        self.assertNotIn("previous_response_id", requests[1])
+
     async def test_luna_chains_current_turns_and_reseeds_a_missing_parent(self):
         def completion(identifier):
             return SimpleNamespace(type="response.completed", response=SimpleNamespace(id=identifier))

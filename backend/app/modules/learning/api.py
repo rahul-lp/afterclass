@@ -11,6 +11,7 @@ from app.modules.instruction.repository import WorkshopRepository
 from .models import Conflict, Missing
 from .persistence import SqlLearningRepository
 from .service import LearningService
+from .timer import TimerRequest
 from .wrap import WrapCommand, apply_wrap, view_wrap
 
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
@@ -125,6 +126,14 @@ def learning_routes(
     @router.get("/practices/{practice_id}")
     def get(practice_id: str, learning: LearningService = dependency):
         return learning.view(practice_id)
+
+    @router.get("/practices/{practice_id}/timer")
+    def timer(practice_id: str, learning: LearningService = dependency):
+        return learning.history.timer(practice_id)
+
+    @router.post("/practices/{practice_id}/timer")
+    def change_timer(practice_id: str, body: TimerRequest, learning: LearningService = dependency):
+        return learning.history.change_timer(practice_id, body, body.revision)
 
     @router.put("/practices/{practice_id}/equipment")
     def check_equipment(practice_id: str, body: EquipmentCheck, learning: LearningService = dependency):

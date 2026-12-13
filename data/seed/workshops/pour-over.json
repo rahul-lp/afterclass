@@ -494,6 +494,7 @@
           "id": "wet-bed",
           "title": "Bloom and observe the coffee bed",
           "instruction": "Start the timer as water first touches the grounds. Pour about 45 g to wet the whole bed and wait until about 0:45. Notice the aroma, the change in colour, and any bubbles as gas escapes. If you see a dry patch, try one small swirl to wet it.",
+          "timer_presets": [{ "id": "bloom", "label": "Bloom", "duration_seconds": 45 }],
           "checkpoint": "No obvious dry islands remain; bubbles may appear.",
           "knowledge_ids": [
             "bloom-cue",

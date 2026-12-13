@@ -9,6 +9,7 @@ import { Button } from "../../components/button";
 import { GlassSurface } from "../../components/glass-surface";
 import { SourceEvidence, type Citation } from "../recall/source-evidence";
 import { useStepDiagram } from "../practice/step-diagram";
+import type { TimerSnapshot } from "../practice/practice-timer";
 import { VoiceDiagnostics, type DiagnosticEvent } from "./voice-diagnostics";
 import { canSpeak, clearNativeReply, connectPeer, dispose, stopOutput, type Connection } from "./connection";
 
@@ -33,7 +34,8 @@ export type VoiceDisplay = {
 
 export function Voice<P extends { version: number }>(
   { availability, workshopId, practiceId, planRevision, step, activeStepId, onPractice, onSessionEnd, onWrap, onReconnect,
-    recallParent, onRecall, renderWorkspace, stateVersion, wrapVersion, disconnect, observations, startLabel = "Start voice" }: {
+    recallParent, onRecall, renderWorkspace, stateVersion, wrapVersion, disconnect, observations,
+    timerRevision, onTimer, startLabel = "Start voice" }: {
     availability: VoiceStatus;
     workshopId: string;
     practiceId?: string;
@@ -52,11 +54,14 @@ export function Voice<P extends { version: number }>(
     disconnect?: number;
     observations?: WrapDetail["observations"];
     startLabel?: string;
+    timerRevision?: number;
+    onTimer?: (timer: TimerSnapshot) => void;
   },
 ) {
   const connection = useRef<Connection | null>(null);
   const callback = useRef(onPractice);
   const onWrapRef = useRef(onWrap);
+  const onTimerRef = useRef(onTimer);
   const finishRef = useRef<((session: Connection) => void) | null>(null);
   const [status, setStatus] = useState("idle");
   const [muted, setMuted] = useState(false);
@@ -80,7 +85,11 @@ export function Voice<P extends { version: number }>(
   const [diagnostics, setDiagnostics] = useState<DiagnosticEvent[]>([]);
   const [startupTrace, setStartupTrace] = useState<Record<string, number | string> | null>(null);
   const [traceStage, setTraceStage] = useState("composition");
-  useEffect(() => { callback.current = onPractice; onWrapRef.current = onWrap; }, [onPractice, onWrap]);
+  useEffect(() => {
+    callback.current = onPractice;
+    onWrapRef.current = onWrap;
+    onTimerRef.current = onTimer;
+  }, [onPractice, onWrap, onTimer]);
   useEffect(() => {
     const session = connection.current;
     if (disconnect && session) finishRef.current?.(session);
@@ -91,6 +100,12 @@ export function Voice<P extends { version: number }>(
       socket.send(JSON.stringify({ type: "sync", step_id: step?.id ?? null, plan_revision: planRevision }));
     }
   }, [planRevision, practiceId, status, stateVersion, step?.id, wrapVersion]);
+  useEffect(() => {
+    const socket = connection.current?.socket;
+    if (timerRevision !== undefined && status === "listening" && socket?.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({ type: "timer_sync" }));
+    }
+  }, [status, timerRevision]);
   useEffect(() => {
     const cleanup = () => {
       if (connection.current) finishRef.current?.(connection.current);
@@ -274,6 +289,9 @@ export function Voice<P extends { version: number }>(
               break;
             case "wrap":
               onWrapRef.current?.(event as WrapDetail);
+              break;
+            case "practice_timer":
+              onTimerRef.current?.(event.timer as TimerSnapshot);
               break;
             case "closing":
               session.closing = true;

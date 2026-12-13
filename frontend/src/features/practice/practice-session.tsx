@@ -8,6 +8,7 @@ import { Field } from "../../components/field";
 import type { Workshop } from "../workshops/api";
 import { request, type JournalDraft, type Practice, type PracticeDetail, type Transition, type WrapAction, type WrapDetail } from "../workshops/learning-client";
 import { PracticeInspector } from "./practice-inspector";
+import { PracticeTimer, usePracticeTimer } from "./practice-timer";
 import { PracticeWrap } from "./practice-wrap";
 import { Voice, type VoiceStatus } from "../voice/voice";
 
@@ -98,6 +99,7 @@ export function PracticeSession({ details, workshop, voice, starting, onChange, 
   const visibleIndex = viewed ?? defaultIndex;
   const step = practice.steps[visibleIndex];
   const inProgress = practice.status === "active" || practice.status === "paused";
+  const timer = usePracticeTimer(practice.id, inProgress);
   const preparing = practice.status === "preparing";
   const completed = wrap?.wrap.stage === "closed" || practice.status === "abandoned";
   const stageLabel = preparing ? "Preparation" : inProgress ? practice.status === "paused" ? "Paused" : "Guided practice"
@@ -122,6 +124,7 @@ export function PracticeSession({ details, workshop, voice, starting, onChange, 
     const review = reviewing ? await request<WrapDetail>(`practices/${practice.id}/reflection`) : null;
     updatePractice(detail.practice);
     setWrap(review);
+    await timer.reload();
   }
 
   return (<>
@@ -130,6 +133,7 @@ export function PracticeSession({ details, workshop, voice, starting, onChange, 
       observations={wrap?.observations}
       activeStepId={inProgress ? practice.steps[defaultIndex]?.id : undefined}
       stateVersion={practice.version} wrapVersion={wrap?.wrap.version} disconnect={disconnect} onPractice={updatePractice} onReconnect={reloadForVoice}
+      timerRevision={timer.sample?.timer.revision} onTimer={timer.receive}
       onWrap={(value) => setWrap((current) => current && current.wrap.version > value.wrap.version ? current : value)}
       renderWorkspace={({ controls, visual, coach, transcript, status: voiceState }) => (
         <div className="practice-workspace" data-stage={inProgress ? "execution" : preparing ? "preparation" : "review"}>
@@ -212,6 +216,7 @@ export function PracticeSession({ details, workshop, voice, starting, onChange, 
                 onClick={done}>Done with step <Check aria-hidden="true" /></Button>
               <Button type="button" disabled={visibleIndex >= practice.steps.length - 1} onClick={() => setViewed(visibleIndex + 1)}>Next <ChevronRight aria-hidden="true" /></Button>
             </nav>}
+            {inProgress && <PracticeTimer model={timer} presets={practice.steps[defaultIndex]?.timer_presets ?? []} />}
             <div className="practice-voice-row">
               {inProgress && <Button type="button" className="practice-pause" title={practice.status === "paused" ? "Resume practice" : "Pause practice"}
                 aria-label={practice.status === "paused" ? "Resume practice" : "Pause practice"} disabled={busy}

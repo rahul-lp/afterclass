@@ -143,7 +143,7 @@ class VoiceCheckpointTest(unittest.TestCase):
         return client.post(f"/api/v1/learning/practices/{practice['id']}/prepare", json={"version": 0}).json()
 
     @staticmethod
-    async def decide(_model, contract, _prompts, _context, _inspect):
+    async def decide(_model, contract, _prompts, _context, _inspect, **_):
         if contract is Diagram:
             return Diagram(svg='<svg viewBox="0 0 20 20"><line x1="0" y1="0" x2="20" y2="20"/></svg>', alt="Diagonal crease")
         next_step = _context["practice"]["upcoming_steps"][0]
@@ -160,7 +160,7 @@ class VoiceCheckpointTest(unittest.TestCase):
              "delegation": {"target": "client", "id": "item_citations"}},
         ])
 
-        async def decide(_model, _contract, _prompts, context, _inspect):
+        async def decide(_model, _contract, _prompts, context, _inspect, **_):
             sources = {source["id"]: source for source in context["sources"]}
             return Decision(
                 language="en", policy="speak", command="none", mode="understanding",
@@ -309,7 +309,7 @@ class VoiceCheckpointTest(unittest.TestCase):
             {"type": "session.delegation.created", "event_id": "handoff", "offset_ms": 800,
              "delegation": {"target": "client", "id": "item_trace"}},
         ])
-        async def decide(model, contract, prompts, context, inspect):
+        async def decide(model, contract, prompts, context, inspect, **_):
             decision = await self.decide(model, contract, prompts, context, inspect)
             await inspect({"stage": "invocation", "operation": contract.__name__, "validated": decision.model_dump()})
             return decision
@@ -376,6 +376,40 @@ class VoiceCheckpointTest(unittest.TestCase):
                     socket.send_json({"type": "end"})
                     self.assertEqual(socket.receive_json()["type"], "ended")
             self.assertEqual(client.get(path).json()["practice"]["completed_steps"], 1)
+
+    def test_b3_syncs_a_timer_started_by_touch_and_cues_expiry_once(self):
+        live = ProviderSocket([])
+        with (
+            self.client("b3") as client,
+            patch("app.modules.voice.api.offer", new=AsyncMock(return_value=("live_1", "v=0\nanswer"))),
+            patch("app.modules.voice.b3.Native.timer_can_speak", return_value=True),
+            patch("app.modules.learning.persistence.now_ms", return_value=100_000) as clock,
+            patch("openai.lib._websocket._WebSocketConnect", new=AsyncMock(return_value=live)),
+        ):
+            practice = self.start_practice(client)
+            with client.websocket_connect(
+                f"/api/v1/voice/socket?workshop=paper-folding&practice={practice['id']}", headers=ORIGIN,
+            ) as socket:
+                socket.send_json({"type": "offer", "sdp": "v=0\noffer"})
+                self.assertEqual([socket.receive_json()["type"] for _ in range(2)], ["answer", "ready"])
+                response = client.post(f"/api/v1/learning/practices/{practice['id']}/timer", json={
+                    "action": "start", "duration_seconds": 2, "revision": 0, "label": None, "preset_id": None,
+                })
+                self.assertEqual(response.status_code, 200)
+                socket.send_json({"type": "timer_sync"})
+                self.assertEqual(socket.receive_json()["timer"]["status"], "running")
+                clock.return_value = 103_000
+                socket.send_json({"type": "timer_sync"})
+                self.assertEqual(socket.receive_json()["timer"]["status"], "expired")
+                self.assertEqual(socket.receive_json()["type"], "native_audio")
+                socket.send_json({"type": "timer_sync"})
+                client.portal.call(asyncio.sleep, 0.05)
+                updates = [item for item in live.sent if item["type"] == "session.instructions.append"]
+                self.assertEqual(len(updates), 2)
+                cues = [item for item in live.sent if item["type"] == "session.commentary.append"]
+                self.assertEqual([item["content"] for item in cues], ["Time’s up."])
+                socket.send_json({"type": "end"})
+                client.portal.call(asyncio.sleep, 0.05)
 
     def test_b3_checklist_and_silent_handoff(self):
         live = ProviderSocket([
@@ -598,7 +632,7 @@ class VoiceCheckpointTest(unittest.TestCase):
 
 
     def test_b3_reflect_save_and_close_after_playback(self):
-        async def decide(_model, contract, _prompts, context, _inspect):
+        async def decide(_model, contract, _prompts, context, _inspect, **_):
             if contract is Decision:
                 return Decision(language="en", policy="speak", command="complete", mode="imitation",
                                 speech="The fold is complete.", card="", diagram=False)

@@ -30,6 +30,21 @@
   position: relative; gap: .55rem; padding-top: .55rem; padding-bottom: max(.75rem, env(safe-area-inset-bottom));
   background: var(--color-screen);
 }
+.practice-timer {
+  display: flex; align-items: center; flex-wrap: wrap; gap: .35rem .55rem;
+  padding: .3rem .55rem; border-radius: var(--radius-control); background: var(--color-accent-surface);
+}
+.practice-timer-reading, .practice-timer-actions {
+  display: flex; align-items: center; flex-wrap: wrap; gap: .35rem .55rem;
+}
+.practice-timer-reading { flex: 1; }
+.practice-timer-reading > svg { width: 1.1rem; height: 1.1rem; }
+.practice-timer-reading output { font-size: 1.15rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.practice-timer .button { padding-inline: .55rem; }
+.practice-timer-custom > summary { min-height: var(--target-size); align-content: center; }
+.practice-timer-custom form, .practice-timer-custom label { display: flex; align-items: center; gap: .4rem; }
+.practice-timer-custom input { width: 5rem; }
+.practice-timer-notice { flex-basis: 100%; font-size: .85rem; }
 .step-navigation .button { min-width: 0; gap: .18rem; }
 .step-navigation .button svg { width: .9rem; height: .9rem; }
 .practice-voice-row { display: flex; align-items: start; flex-wrap: nowrap; gap: .5rem; }

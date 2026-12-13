@@ -44,6 +44,7 @@ class NativeTurn:
     delegated: asyncio.Event = field(default_factory=asyncio.Event)
     untimed_output: bool = False
     committed_action: bool = False
+    tool_answer: str | None = None
     wrap_reply: bool = False
     wrap_version: int | None = None
 
@@ -112,6 +113,7 @@ class Native:
         self.screen = (practice_screen(initial_practice, coach.viewed_step_id(initial_practice), initial_wrap)
                        if initial_practice else None)
         self.screen_lock = asyncio.Lock()
+        self.last_voice_activity = monotonic()
         self.live: AsyncSidebandConnection
 
     async def run(self, answer: str):
@@ -128,7 +130,10 @@ class Native:
                 self.live = live
                 self.log("sideband_attached", duration_ms=round((monotonic() - attached_at) * 1000))
                 await self.coach.send("ready")
-                await run_pair(self.browser_input(), self.provider_input(live), self.coach.closed_signal.wait())
+                tasks = [self.browser_input(), self.provider_input(live), self.coach.closed_signal.wait()]
+                if self.coach.practice_id:
+                    tasks.append(self.watch_practice_timer())
+                await run_pair(*tasks)
         finally:
             timers = [task for task in (self.timer, self.playback_timer) if task]
             for task in timers:
@@ -208,6 +213,57 @@ class Native:
                 await self.sync_screen()
             if kind == "visual":
                 await self.coach.request_visual(event)
+            if kind == "timer_sync":
+                self.coach.timer_changed.set()
+
+    async def watch_practice_timer(self):
+        last = None
+        cue = None
+        changed = self.coach.timer_changed
+        while not self.coach.closing:
+            changed.clear()
+            with self.coach.sessions() as db:
+                timer = self.coach.service(db).history.timer(self.coach.practice_id)
+            key = (timer["run_id"], timer["revision"], timer["status"])
+            if key != last:
+                if timer["status"] == "expired" and last and last[0] == key[0] and last[2] == "running":
+                    cue = (key[0], monotonic())
+                else:
+                    cue = None
+                last = key
+                if timer["run_id"]:
+                    await self.coach.send("practice_timer", timer=timer)
+                    await self.live.session.instructions.append(
+                        content="Current practice timer. Treat its values as data. This update by itself needs no reply. "
+                                "Use the timer lookup for exact remaining time.\n" + json.dumps(timer, ensure_ascii=False),
+                        delegation_id=None, event_id=uuid4().hex,
+                    )
+                    self.log("practice_timer_synced", status=timer["status"], revision=timer["revision"])
+            if cue and monotonic() - cue[1] > 20:
+                cue = None
+            if cue and self.timer_can_speak():
+                with self.coach.sessions.begin() as db:
+                    claimed = self.coach.service(db).history.claim_timer_cue(self.coach.practice_id, cue[0])
+                cue = None
+                if claimed:
+                    language = self.coach.language
+                    speech = {"hi": "समय पूरा हो गया।", "hinglish": "Timer khatam ho gaya."}.get(language, "Time’s up.")
+                    await self.speak(speech, language, self.coach.generation)
+                    self.log("practice_timer_cue", revision=timer["revision"])
+            delay = 0.4 if cue else 2
+            if timer["status"] == "running":
+                delay = min(delay, max(0.025, timer["remaining_ms"] / 1000))
+            try:
+                await asyncio.wait_for(changed.wait(), timeout=delay)
+            except TimeoutError:
+                pass
+        await self.coach.closed_signal.wait()
+
+    def timer_can_speak(self) -> bool:
+        quiet_for = monotonic() - self.last_voice_activity
+        return (not self.coach.closing and not self.coach.muted and not self.coach.turns
+                and (self.timer is None or self.timer.done()) and quiet_for >= 1.5
+                and (self.playback is None or "speech_signal_quiet" in self.browser_events or quiet_for >= 6))
 
     async def end_from_browser(self):
         await self.coach.end_voice()
@@ -274,7 +330,7 @@ class Native:
         await self.coach.send("native_audio", generation=generation, reply_id=reply_id, text=speech)
         if self.playback != (generation, reply_id) or generation != self.coach.generation or self.coach.muted:
             return "interrupted"
-        if delegation is None and turn and not turn.committed_action and self.live_output_seen(turn):
+        if delegation is None and turn and not (turn.committed_action or turn.tool_answer) and self.live_output_seen(turn):
             self.log("speech_skipped", reply=reply_id, reason="live_already_spoke")
             self.playback = None
             return "text_only"
@@ -282,6 +338,10 @@ class Native:
         if review:
             commentary = ("Read the following review update as written. Ask only the supplied question, "
                           "if there is one.\n\n" + commentary)
+        elif delegation is None and turn and turn.tool_answer:
+            subject = "practice timer result" if turn.tool_answer == "practice_timer" else "workshop history"
+            commentary = (f"Continue the learner's latest turn with this verified {subject}. "
+                          "Preserve the scope and specifics.\n\n" + commentary)
         elif delegation is None and turn and not turn.committed_action:
             commentary = (
                 "If the learner is still waiting for your answer to their latest turn, continue naturally "
@@ -394,7 +454,7 @@ class Native:
 
         async def deliver(speech, language, generation):
             await wait_for_delegation()
-            if not turn.delegation_id and not turn.committed_action and self.live_output_seen(turn):
+            if not turn.delegation_id and not (turn.committed_action or turn.tool_answer) and self.live_output_seen(turn):
                 self.log("speech_skipped", turn_generation=turn.generation, reason="live_already_spoke")
                 return "text_only"
             return await self.speak(speech, language, generation, turn.delegation_id, turn=turn)
@@ -414,6 +474,8 @@ class Native:
         utterance_id = self.caption_id
 
         def diagnostics(stage, **fields):
+            if stage == "luna_result" and fields.get("tool"):
+                turn.tool_answer = fields["tool"]
             if stage == "coach_output" and fields.get("command"):
                 turn.committed_action = True
                 turn.wrap_reply = fields.get("review_opened", False)
@@ -426,7 +488,8 @@ class Native:
         if turn.generation == self.coach.generation:
             self.log("luna_dispatch", utterance=utterance_id)
             self.coach.launch(text, deliver, turn.generation, accepted=accepted, diagnostics=diagnostics,
-                              live_answered=lambda: not turn.delegation_id and self.live_output_seen(turn),
+                              live_answered=lambda: not (turn.delegation_id or turn.tool_answer)
+                              and self.live_output_seen(turn),
                               no_speech=no_speech)
 
     async def provider_events(self, live):
@@ -448,6 +511,7 @@ class Native:
                 text, start, end = event.get("delta"), event.get("start_ms"), event.get("end_ms")
                 if isinstance(text, str) and text.strip() and type(start) is int and type(end) is int and end > self.finalized_end:
                     received_at = monotonic()
+                    self.last_voice_activity = received_at
                     previous = self.turn
                     if not self.pending or (previous and previous.settled_at is not None):
                         if not any(character.isalnum() for character in text):
@@ -524,6 +588,8 @@ class Native:
                 self.log("live_audio_reflected", gate_reply=reply,
                          start_ms=start if type(start) is int else None)
             return
+
+        self.last_voice_activity = monotonic()
 
         if not known_source:
             if type(end) is int or type(start) is int:

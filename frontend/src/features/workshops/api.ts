@@ -1,5 +1,7 @@
 import "server-only";
 
+export type TimerPreset = { id: string; label: string; duration_seconds: number };
+
 export type WorkshopSummary = {
   id: string;
   title: string;
@@ -19,7 +21,8 @@ export type Workshop = {
     description: string;
     materials: string[];
     equipment: string[];
-    steps: { id: string; title: string; instruction: string; checkpoint: string | null; adapted?: boolean }[];
+    steps: { id: string; title: string; instruction: string; checkpoint: string | null; adapted?: boolean;
+      timer_presets?: TimerPreset[] }[];
   }[];
   sources: { id: string; title: string; attribution: string; resource_url: string | null }[];
   knowledge: { id: string; source_id: string; text: string; locator: string | null }[];

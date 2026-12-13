@@ -9,6 +9,8 @@ from openai.resources.responses.responses import AsyncResponsesConnection
 from openai.types.responses import Response
 from websockets.exceptions import WebSocketException
 
+from .response_tools import Tools
+
 LOGGER = logging.getLogger(__name__)
 CONTEXT_RULES = (
     "The first user message supplies the current context. Later messages supply the latest utterance "
@@ -63,7 +65,8 @@ class LunaChain:
                 LOGGER.info("Luna Responses WebSocket already unavailable at close")
 
     async def create[T](self, phase: str, prompt: str, context: dict, options: dict,
-                        current: Callable[[], bool], validate: Callable[[Response], T | None]):
+                        current: Callable[[], bool], validate: Callable[[Response], T | None],
+                        tool: Tools | None = None):
         async with self.lock:
             if not current():
                 raise asyncio.CancelledError
@@ -78,12 +81,12 @@ class LunaChain:
                             websocket_connection_options={"open_timeout": 8, "close_timeout": 1},
                         ).enter()
                     try:
-                        result, metrics = await self.request(self.socket, prompt, context, options)
+                        result, metrics = await self.request(self.socket, prompt, context, options, tool, current)
                     except ChainError as error:
                         if str(error) != "previous_response_not_found" or self.parent is None or not current():
                             raise
                         self.parent, self.previous = None, {}
-                        result, metrics = await self.request(self.socket, prompt, context, options)
+                        result, metrics = await self.request(self.socket, prompt, context, options, tool, current)
                         metrics["chain_reseeded"] = True
                 parsed = validate(result)
                 if parsed is not None and current():
@@ -102,7 +105,8 @@ class LunaChain:
                     raise asyncio.CancelledError
                 return None
 
-    async def request(self, socket: AsyncResponsesConnection, prompt: str, context: dict, options: dict):
+    async def request(self, socket: AsyncResponsesConnection, prompt: str, context: dict, options: dict,
+                      tool: Tools | None, current: Callable[[], bool]):
         parent = self.parent
         messages = [] if parent else [
             {"role": "developer", "content": f"{prompt}\n\n{CONTEXT_RULES}"},
@@ -112,13 +116,28 @@ class LunaChain:
         await socket.response.create(
             **options, stream_id="luna", previous_response_id=parent, input=messages,
         )
+        result = await self.receive(socket)
+        metrics = {"transport": "responses_websocket", "chained": parent is not None,
+                   "input_bytes": sum(len(item["content"].encode()) for item in messages)}
+        if tool is not None:
+            output = tool.output(result, current)
+            if output is not None:
+                tool_name, item = output
+                await socket.response.create(
+                    **options, stream_id="luna", previous_response_id=result.id,
+                    input=[item], tool_choice="none",
+                )
+                result = await self.receive(socket)
+                metrics["tool"] = tool_name
+                metrics["input_bytes"] += len(item["output"].encode())
+        return result, metrics
+
+    @staticmethod
+    async def receive(socket: AsyncResponsesConnection) -> Response:
         while True:
             event = await socket.recv()
             if event.type == "response.completed":
-                return event.response, {
-                    "transport": "responses_websocket", "chained": parent is not None,
-                    "input_bytes": sum(len(item["content"].encode()) for item in messages),
-                }
+                return event.response
             if event.type == "error":
                 raise ChainError(event.code)
             if event.type in {"response.failed", "response.incomplete"}:

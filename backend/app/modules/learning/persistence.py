@@ -7,7 +7,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from app.db import Base
-from .models import Conflict, Journal, PlanRevision, Practice
+from .models import Conflict, Journal, Missing, PlanRevision, Practice
+from .timer import TimerCommand, apply_timer, now_ms, timer_snapshot
 from .wrap import Wrap
 
 
@@ -45,6 +46,7 @@ class PracticeRow(Base):
     plan_revision: Mapped[int] = mapped_column(Integer, server_default="1")
     outcome_note: Mapped[str] = mapped_column(server_default="")
     equipment_checked: Mapped[list[str] | None] = mapped_column(JSON(none_as_null=True))
+    timer_state: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -134,6 +136,76 @@ class SqlLearningRepository:
         ).order_by(PracticeRow.created_at.desc(), PracticeRow.id.desc()).limit(20))
         return [practice_model(row) for row in rows]
 
+    def practice_history(self, current: Practice) -> dict:
+        scope = (PracticeRow.learner_id == self.learner_id, PracticeRow.workshop_id == current.workshop_id)
+        prior = PracticeRow.id != current.id
+        completed = PracticeRow.status == "completed"
+        prior_count, completed_count, current_completed = self.db.execute(select(
+            func.count().filter(prior),
+            func.count().filter(completed),
+            func.count().filter(completed, PracticeRow.id == current.id),
+        ).select_from(PracticeRow).where(*scope)).one()
+        history = select(PracticeRow).where(*scope, prior).order_by(
+            PracticeRow.created_at.desc(), PracticeRow.id.desc(),
+        )
+        recent = self.db.scalars(history.limit(5)).all()
+        previous_activity = None
+        if not any(row.activity_id == current.activity_id for row in recent):
+            previous_activity = self.db.scalar(history.where(PracticeRow.activity_id == current.activity_id).limit(1))
+        attempts = [*recent, previous_activity] if previous_activity else recent
+        ids = [row.id for row in attempts]
+
+        journals = {}
+        observations: dict[str, list[ObservationRow]] = {}
+        if ids:
+            journals = {row.practice_id: row for row in self.db.scalars(
+                select(JournalRow).where(JournalRow.practice_id.in_(ids))
+            )}
+            ranked = select(
+                ObservationRow.turn_id,
+                func.row_number().over(
+                    partition_by=ObservationRow.practice_id,
+                    order_by=(ObservationRow.plan_revision.desc(), ObservationRow.turn_id),
+                ).label("rank"),
+            ).where(ObservationRow.practice_id.in_(ids)).subquery()
+            for row in self.db.scalars(select(ObservationRow).join(
+                ranked, ranked.c.turn_id == ObservationRow.turn_id,
+            ).where(ranked.c.rank <= 4).order_by(ranked.c.rank)):
+                observations.setdefault(row.practice_id, []).append(row)
+
+        def entry(row: PracticeRow):
+            journal = journals.get(row.id)
+            titles = {step["id"]: step["title"] for step in row.steps}
+            return {
+                "activity": {"id": row.activity_id, "title": row.title},
+                "started_at": row.created_at.replace(tzinfo=row.created_at.tzinfo or UTC).isoformat(),
+                "status": row.status,
+                "progress": {"steps_completed": row.completed_steps, "steps_total": len(row.steps)},
+                "outcome_note": row.outcome_note[:600] or None,
+                "observations": [{"step_title": titles.get(item.step_id), "text": item.text[:400]}
+                                 for item in observations.get(row.id, ())],
+                "journal": self.history_journal(journal) if journal else None,
+            }
+
+        return {
+            "summary": {"prior_attempt_count": prior_count, "completed_count": completed_count,
+                        "includes_current_in_completed_count": bool(current_completed)},
+            "recent_attempts": [entry(row) for row in recent],
+            "previous_attempt_for_current_activity": entry(previous_activity) if previous_activity else None,
+        }
+
+    @staticmethod
+    def history_journal(row: JournalRow) -> dict:
+        summary = row.summary or {}
+        return {
+            "reflection": row.reflection[:600] or None,
+            "went_well": summary.get("went_well") or None,
+            "difficulty": summary.get("difficulty") or None,
+            "discovery": summary.get("discovery") or None,
+            "next_focus": row.improvement_focus[:600] or summary.get("improvement_focus") or None,
+            "planned_experiment": summary.get("experiment") or None,
+        }
+
     def home_summary(self) -> dict:
         columns = (PracticeRow.id, PracticeRow.workshop_id, PracticeRow.activity_id,
                    PracticeRow.title, PracticeRow.status, PracticeRow.focus)
@@ -170,6 +242,43 @@ class SqlLearningRepository:
             PracticeRow.id == practice_id, PracticeRow.learner_id == self.learner_id,
         ))
         return practice_model(row) if row else None
+
+    def timer_row(self, practice_id: str, *, write: bool = False) -> PracticeRow:
+        owned = (PracticeRow.id == practice_id, PracticeRow.learner_id == self.learner_id)
+        if write:
+            # Serialize timer actions with other writes to this practice without changing its version.
+            row = self.db.scalar(update(PracticeRow).where(*owned).values(
+                timer_state=PracticeRow.timer_state,
+            ).returning(PracticeRow), execution_options={"populate_existing": True})
+        else:
+            row = self.db.scalar(select(PracticeRow).where(*owned))
+        if row is None:
+            raise Missing("Practice not found")
+        return row
+
+    def timer(self, practice_id: str) -> dict:
+        row = self.timer_row(practice_id)
+        return timer_snapshot(row.timer_state, row.status, now_ms())
+
+    def change_timer(self, practice_id: str, command: TimerCommand, revision: int | None = None) -> dict:
+        if command.action == "lookup":
+            return {"outcome": "lookup", "timer": self.timer(practice_id)}
+        row = self.timer_row(practice_id, write=True)
+        now = now_ms()
+        if revision is not None and revision != (row.timer_state or {}).get("revision", 0):
+            raise Conflict("The timer changed. Try again with the current timer.")
+        active_step = row.steps[row.completed_steps] if row.completed_steps < len(row.steps) else {}
+        row.timer_state, outcome = apply_timer(row.timer_state, row.status, active_step, command, now)
+        return {"outcome": outcome, "timer": timer_snapshot(row.timer_state, row.status, now)}
+
+    def claim_timer_cue(self, practice_id: str, run_id: str) -> bool:
+        row = self.timer_row(practice_id, write=True)
+        timer = row.timer_state or {}
+        if (row.status not in {"active", "paused"} or timer.get("run_id") != run_id
+                or timer["cue_claimed"] or timer_snapshot(timer, row.status, now_ms())["status"] != "expired"):
+            return False
+        row.timer_state = {**timer, "cue_claimed": True}
+        return True
 
     def previous_equipment(self, workshop_id: str, activity_id: str) -> list[str]:
         return self.db.scalar(select(PracticeRow.equipment_checked).where(

@@ -22,6 +22,17 @@ class LearningService:
         self.workshop(workshop_id)
         return {"recall": self.history.recall_history(workshop_id), "practices": self.history.practices(workshop_id)}
 
+    def practice_history(self, workshop_id: str, practice_id: str):
+        workshop = self.workshop(workshop_id)
+        current = self.get(practice_id)
+        if current.workshop_id != workshop_id:
+            raise Missing("Practice not found")
+        return {
+            "workshop": {"title": workshop.summary.title,
+                         "current_activity": {"id": current.activity_id, "title": current.title}},
+            **self.history.practice_history(current),
+        }
+
     def recall_context(self, workshop_id: str, parent_id: str | None) -> list[dict]:
         exchanges = []
         while parent_id and len(exchanges) < 5:

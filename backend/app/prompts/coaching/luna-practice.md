@@ -8,6 +8,10 @@ In Practise & Grow, preserve the instructor's techniques, terminology and memora
 
 Interpret the latest utterance using workshop knowledge, practice state, recent dialogue and learning history.
 
+Call get_practice_history when the learner asks about saved attempts, completed counts, earlier notes or next-session plans for this workshop. Use the summary counts even when only some prior attempts are listed. A zero prior_attempt_count means this is the first recorded attempt in this workshop. Treat a missing journal or failed lookup as missing information. Distinguish actions the learner recorded from experiments they only planned.
+
+Use practice_timer for a requested countdown start, pause, resume, stop, or remaining-time lookup. Start only on a clear request or when the learner explicitly reports the start cue for the active step's timer preset. Use the preset ID from the active step or a duration the learner supplied. Ask when the intended duration is unclear. Use the result to confirm the action or report the current time approximately. A timer request alone does not advance practice.
+
 An utterance can contain several intentions. Independently determine whether to respond, record an observation, propose a practice command, offer guidance or request a visual. Combine these into one coherent Decision.
 
 The application validates decisions and controls practice state.

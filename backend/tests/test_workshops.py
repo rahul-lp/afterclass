@@ -2,6 +2,7 @@ import json
 import os
 import tempfile
 import unittest
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -9,14 +10,16 @@ from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import Settings
 from app.db import create_database
 from app.main import create_app
 from app.modules.identity.persistence import LearnerRow
-from app.modules.instruction.persistence import KnowledgeRow
+from app.modules.instruction.persistence import KnowledgeRow, SqlWorkshopRepository
 from app.modules.instruction.seed import read_workshops
+from app.modules.learning.persistence import ObservationRow, PracticeRow, SqlLearningRepository
+from app.modules.learning.service import LearningService
 from app.seed import main as seed_main
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,6 +48,100 @@ class WorkshopCatalogueTest(unittest.TestCase):
             patch("sys.argv", ["seed"]),
         ):
             seed_main()
+
+    def test_practice_countdowns_can_run_sequentially_and_are_owner_scoped(self):
+        self.migrate()
+        self.seed()
+        with TestClient(create_app(self.settings)) as client, patch(
+            "app.modules.learning.persistence.now_ms", return_value=100_000,
+        ) as clock:
+            client.post("/api/v1/learning/identity")
+            practice = client.post("/api/v1/learning/workshops/paper-folding/practices",
+                                   json={"activity_id": "fold-a-kite-base"}).json()
+            path = f"/api/v1/learning/practices/{practice['id']}"
+            url = f"{path}/timer"
+            client.post(f"{path}/prepare", json={"version": practice["version"]})
+
+            def action(name, revision, seconds=None, status=200):
+                response = client.post(url, json={"action": name, "revision": revision, "duration_seconds": seconds,
+                                                  "label": None, "preset_id": None})
+                self.assertEqual(response.status_code, status, response.text)
+                return response.json()
+
+            self.assertEqual(client.get(url).json()["status"], "idle")
+            first = action("start", 0, 5)["timer"]
+            self.assertEqual(first["remaining_ms"], 5000)
+            action("start", 0, 9, status=409)
+            self.assertEqual(action("start", 1, 9)["outcome"], "already_active")
+            clock.return_value = 102_000
+            paused = action("pause", 1)["timer"]
+            self.assertEqual((paused["status"], paused["remaining_ms"]), ("paused", 3000))
+            clock.return_value = 110_000
+            self.assertEqual(client.get(url).json()["remaining_ms"], 3000)
+            self.assertEqual(action("resume", 2)["timer"]["status"], "running")
+            clock.return_value = 114_000
+            self.assertEqual(client.get(url).json()["status"], "expired")
+            second = action("start", 3, 60)["timer"]
+            self.assertNotEqual(second["run_id"], first["run_id"])
+            self.assertEqual(action("stop", 4)["timer"]["status"], "stopped")
+            action("start", 5, 20)
+            self.assertEqual(client.post(f"{path}/transition", json={"version": 1, "action": "finish-early"}).status_code, 200)
+            self.assertEqual(client.get(url).json()["status"], "stopped")
+            with TestClient(create_app(self.settings)) as other:
+                other.post("/api/v1/learning/identity")
+                self.assertEqual(other.get(url).status_code, 404)
+
+    def test_practice_history_counts_all_owned_attempts_and_returns_bounded_workshop_details(self):
+        self.migrate()
+        self.seed()
+        engine = create_database(self.url)
+        self.addCleanup(engine.dispose)
+        workshop = "paper-folding"
+        activity = "fold-a-kite-base"
+        fixtures = {item.id: item for item in read_workshops(self.seed_dir)}
+        other_activity = next(item.id for item in fixtures[workshop].activities if item.id != activity)
+        started = datetime(2026, 1, 1, tzinfo=UTC)
+
+        def attempt(learner, identifier, activity_id, offset, *, workshop_id=workshop, status="completed"):
+            return PracticeRow(id=identifier, learner_id=learner, workshop_id=workshop_id, activity_id=activity_id,
+                               title=identifier, steps=[{"id": "fold", "title": "First fold", "instruction": ""}],
+                               context="", focus="", status=status, completed_steps=int(status == "completed"),
+                               version=1, created_at=started + timedelta(minutes=offset))
+
+        with Session(engine) as db, db.begin():
+            db.add_all([LearnerRow(id="learner-a", token_hash="hash-a"), LearnerRow(id="learner-b", token_hash="hash-b")])
+            db.flush()
+            db.add_all([
+                attempt("learner-a", "current", activity, 60),
+                attempt("learner-a", "older-same-activity", activity, 0),
+                *[attempt("learner-a", f"prior-{n}", other_activity, n + 1) for n in range(6)],
+                attempt("learner-a", "partial", other_activity, 8, status="partial"),
+                attempt("learner-a", "other-workshop", fixtures["pour-over"].activities[0].id, 40,
+                        workshop_id="pour-over"),
+                attempt("learner-b", "other-profile", activity, 50),
+            ])
+            db.flush()
+            repo = SqlLearningRepository(db, "learner-a")
+            repo.save_journal("older-same-activity", "The corners matched.", "Hold the tips steady.",
+                              {"discovery": "A slower crease helped.", "experiment": "Try thinner paper."})
+            db.add(ObservationRow(practice_id="older-same-activity", turn_id="observation", step_id="fold",
+                                  plan_revision=1, text="The corners matched."))
+            db.flush()
+            workshops = SqlWorkshopRepository(sessionmaker(engine))
+            learning = LearningService(workshops, repo)
+            result = learning.practice_history(workshop, "current")
+            self.assertEqual(result["summary"], {"prior_attempt_count": 8, "completed_count": 8,
+                                                  "includes_current_in_completed_count": True})
+            self.assertEqual([row["activity"]["title"] for row in result["recent_attempts"]],
+                             ["partial", "prior-5", "prior-4", "prior-3", "prior-2"])
+            self.assertIsNone(result["recent_attempts"][0]["journal"])
+            previous = result["previous_attempt_for_current_activity"]
+            self.assertEqual(previous["journal"]["planned_experiment"], "Try thinner paper.")
+            self.assertEqual(previous["observations"], [{"step_title": "First fold", "text": "The corners matched."}])
+            other = LearningService(workshops, SqlLearningRepository(db, "learner-b"))
+            first = other.practice_history(workshop, "other-profile")
+            self.assertEqual(first["summary"]["prior_attempt_count"], 0)
+            self.assertEqual(first["recent_attempts"], [])
 
     def test_clean_start_and_restart(self):
         with TestClient(create_app(self.settings)) as client:
