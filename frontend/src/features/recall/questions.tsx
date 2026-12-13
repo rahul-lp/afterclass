@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import { ArrowUp, ChevronDown, ChevronLeft, Mic } from "lucide-react";
+import { ChevronDown, ChevronLeft, Mic } from "lucide-react";
+import { VoiceInput } from "../../components/voice-input";
 import { Button } from "../../components/button";
 import { SectionHeading } from "../../components/page-header";
 import type { Workshop } from "../workshops/api";
@@ -21,7 +22,6 @@ export function Questions({ workshop, history, voice, busy, onAsk, onRecall }: {
   const [draft, setDraft] = useState("");
   const [selected, setSelected] = useState<Exchange>();
   const [expandedId, setExpandedId] = useState<string>();
-  const canSend = draft.trim().length > 0;
   const suggestions = workshop.summary.id === "pour-over"
     ? ["Why do we bloom the coffee?", "How should I pour the water?"]
     : workshop.summary.id === "paper-folding"
@@ -50,7 +50,7 @@ export function Questions({ workshop, history, voice, busy, onAsk, onRecall }: {
 
   if (voiceOpen) return (
     <section className="voice-recall-focus" data-immersive aria-label="Voice recall">
-      <Button type="button" variant="quiet" onClick={() => setVoiceOpen(false)}><ChevronLeft aria-hidden="true" /> Ask &amp; Recall</Button>
+      <Button type="button" variant="quiet" onClick={() => setVoiceOpen(false)}><ChevronLeft aria-hidden="true" /> Ask a Question</Button>
       <div className="screen-heading"><h1>Ask by voice</h1>
         <p>{selected ? `Following up on “${selected.question}”` : workshop.summary.title}</p></div>
       <Voice availability={voice} workshopId={workshop.summary.id} recallParent={selected?.id}
@@ -67,22 +67,13 @@ export function Questions({ workshop, history, voice, busy, onAsk, onRecall }: {
           <Button type="button" variant="quiet" disabled={busy} onClick={() => choose()}>Start a new question</Button>
         </aside>}
         {voice.unavailable && <p className="source-label">{voice.unavailable}</p>}
-        <div className="question-row">
-          <input ref={input} id="workshop-question" name="question" required maxLength={500} value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            placeholder={selected ? "Ask a follow-up…" : "Type your question…"} />
-          {!voice.unavailable && (
-            <Button type="button" className="voice-start" aria-label="Ask by voice" disabled={busy}
-              onClick={() => setVoiceOpen(true)}>
-              <Mic aria-hidden="true" />{!canSend && "Ask by voice"}
+        <VoiceInput ref={input} id="workshop-question" name="question" maxLength={500} value={draft}
+          onChange={setDraft} busy={busy} voiceButton={!voice.unavailable && (
+            <Button type="button" className="voice-start" disabled={busy} onClick={() => setVoiceOpen(true)}>
+              <Mic aria-hidden="true" />Ask by voice
             </Button>
-          )}
-          {canSend && (
-            <Button type="submit" variant="primary" aria-label={selected ? "Send follow-up" : "Ask question"} disabled={busy}>
-              <ArrowUp aria-hidden="true" />
-            </Button>
-          )}
-        </div>
+          )} sendLabel={selected ? "Send follow-up" : "Send question"}
+          placeholder={selected ? "Ask a follow-up…" : "Type your question…"} />
         {!selected && suggestions.length > 0 && <details className="question-suggestions">
           <summary>Try a question</summary>
           <div className="page-stack">{suggestions.map(question =>

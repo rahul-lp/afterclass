@@ -8,6 +8,8 @@ export type WorkshopSummary = {
   description: string;
   craft: string;
   instructor_name: string;
+  held_on?: string | null;
+  instructor_avatar?: string | null;
   illustrative: boolean;
   activity_count?: number | null;
 };

@@ -152,10 +152,14 @@ class WorkshopCatalogueTest(unittest.TestCase):
             with TestClient(create_app(self.settings)) as client:
                 self.assertEqual(client.get("/healthz").status_code, 200)
                 listing = client.get("/api/v1/workshops")
-                self.assertEqual([item["id"] for item in listing.json()], ["paper-folding", "pour-over"])
+                self.assertCountEqual([item["id"] for item in listing.json()], [
+                    "paper-folding", "pour-over", "south-indian-cooking", "baking-fundamentals",
+                ])
                 detail = client.get("/api/v1/workshops/paper-folding")
                 self.assertEqual(detail.status_code, 200)
                 self.assertTrue(detail.json()["summary"]["illustrative"])
+                self.assertEqual(detail.json()["summary"]["held_on"], "2026-11-14")
+                self.assertEqual(detail.json()["summary"]["instructor_avatar"], "maya-sen")
                 self.assertIn("kite-base-demo", {source["id"] for source in detail.json()["sources"]})
                 self.assertEqual(client.get("/api/v1/workshops/missing").status_code, 404)
 
@@ -266,6 +270,8 @@ class WorkshopCatalogueTest(unittest.TestCase):
             created = client.post(f"{workshop}/practices", json=activity)
             self.assertEqual(created.status_code, 201, created.text)
             practice = created.json()
+            self.assertTrue(practice["started_at"])
+            self.assertEqual(client.get(workshop).json()["practices"][0]["started_at"], practice["started_at"])
             path = f"{base}/practices/{practice['id']}"
             journal = {"reflection": "My corners drifted.", "improvement_focus": "Check alignment before pressing."}
             self.assertEqual(client.put(f"{path}/journal", json=journal).status_code, 409)

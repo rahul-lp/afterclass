@@ -1,5 +1,6 @@
 """Version 1 contract for public, manually prepared workshop fixtures."""
 
+from datetime import date
 from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
@@ -67,6 +68,8 @@ class WorkshopSeed(SeedModel):
     description: Text
     craft: Text
     instructor_name: Text
+    held_on: date | None = None
+    instructor_avatar: Slug | None = None
     illustrative: bool
     objectives: list[Text] = Field(min_length=1)
     activities: list[ActivitySeed] = Field(min_length=1)

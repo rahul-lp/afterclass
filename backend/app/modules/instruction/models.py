@@ -1,5 +1,6 @@
 """Catalogue read models. The nested fields are seed-validated value objects."""
 
+from datetime import date
 from dataclasses import dataclass
 from typing import Any
 
@@ -13,6 +14,8 @@ class WorkshopSummary:
     instructor_name: str
     illustrative: bool
     activity_count: int | None = None
+    held_on: date | None = None
+    instructor_avatar: str | None = None
 
 
 @dataclass(frozen=True)

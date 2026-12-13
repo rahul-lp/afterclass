@@ -1,3 +1,4 @@
+from datetime import date
 from sqlalchemy import JSON, Boolean, ForeignKey, ForeignKeyConstraint, Integer, String, func, select
 from sqlalchemy.orm import Mapped, Session, mapped_column, sessionmaker
 
@@ -14,6 +15,8 @@ class WorkshopRow(Base):
     description: Mapped[str]
     craft: Mapped[str]
     instructor_name: Mapped[str]
+    held_on: Mapped[date | None]
+    instructor_avatar: Mapped[str | None] = mapped_column(String(80))
     illustrative: Mapped[bool] = mapped_column(Boolean)
     objectives: Mapped[list] = mapped_column(JSON)
 
@@ -57,7 +60,8 @@ class KnowledgeRow(Base):
 
 
 def summary(row: WorkshopRow, activity_count: int | None = None) -> WorkshopSummary:
-    return WorkshopSummary(row.id, row.title, row.description, row.craft, row.instructor_name, row.illustrative, activity_count)
+    return WorkshopSummary(row.id, row.title, row.description, row.craft, row.instructor_name, row.illustrative,
+                           activity_count, held_on=row.held_on, instructor_avatar=row.instructor_avatar)
 
 
 class SqlWorkshopRepository:

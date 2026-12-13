@@ -1,0 +1,447 @@
+{
+  "schema_version": 1,
+  "id": "south-indian-cooking",
+  "title": "South Indian Cooking Fundamentals",
+  "craft": "Indian cooking",
+  "description": "Learn to prepare a classic South Indian breakfast while developing fundamental cooking techniques, including dry roasting, tempering, sautéing, heat control and moisture management. Make two servings in about 20–25 minutes with the ingredients prepared. Ensure all ingredients are measured and chopped before cooking. Keep the water ready. Check whether you have pre-roasted or unroasted rava.\n\nIf using pre-roasted rava, the roasting step can be shortened or skipped, depending on its condition.",
+  "instructor_name": "AfterClass",
+  "illustrative": true,
+  "objectives": [
+    "Recognise evenly roasted rava by aroma.",
+    "Temper spices and soften onions without burning them.",
+    "Control hydration and prevent lumps."
+  ],
+  "sources": [
+    {
+      "id": "south-indian-cooking-notes",
+      "title": "Make a fluffy rava upma · Practice notes",
+      "kind": "illustrative",
+      "attribution": "AfterClass illustrative module"
+    }
+  ],
+  "knowledge": [
+    {
+      "id": "rava-upma-recipe",
+      "source_id": "south-indian-cooking-notes",
+      "kind": "instruction",
+      "text": "Make two servings in about 20–25 minutes with the ingredients prepared. Rava (semolina): 1 cup; Water: 2.5 cups; Oil or ghee: 2 tablespoons; Mustard seeds: ½ teaspoon; Urad dal: 1 teaspoon; Chana dal: 1 teaspoon; Onion: 1 small, finely chopped; Green chilli: 1, chopped; Ginger: 1 teaspoon, finely chopped; Curry leaves: 8–10; Salt: to taste; Lemon juice: 1 teaspoon, optional; Chopped coriander: optional.",
+      "techniques": [
+        "ingredients",
+        "measurements",
+        "yield"
+      ],
+      "locator": "Recipe"
+    },
+    {
+      "id": "rava-upma-1-method",
+      "source_id": "south-indian-cooking-notes",
+      "kind": "instruction",
+      "text": "Approximately 20–25 minutes, assuming ingredients are prepared. If your rava is already roasted and fragrant, skip roasting. Heat a dry pan over low-to-medium heat. Add the rava. Stir continuously to distribute heat evenly. Once sufficiently roasted, transfer it to a separate bowl.",
+      "techniques": [
+        "Roast the rava",
+        "Dry roasting and heat management"
+      ],
+      "locator": "Roast the rava"
+    },
+    {
+      "id": "rava-upma-1-tips",
+      "source_id": "south-indian-cooking-notes",
+      "kind": "explanation",
+      "text": "Time is indicative; sensory cues should guide completion. Roasting contributes to flavour and helps develop a desirable final texture. High heat can burn the grains before roasting them evenly.",
+      "techniques": [
+        "Roast the rava",
+        "Dry roasting and heat management"
+      ],
+      "locator": "Roast the rava"
+    },
+    {
+      "id": "rava-upma-1-cue",
+      "source_id": "south-indian-cooking-notes",
+      "kind": "checkpoint",
+      "text": "Mild nutty aroma. Grains become relatively free-flowing. Little to no significant colour change. No burnt smell or darkened grains.",
+      "techniques": [
+        "Roast the rava",
+        "Dry roasting and heat management"
+      ],
+      "locator": "Roast the rava"
+    },
+    {
+      "id": "rava-upma-2-method",
+      "source_id": "south-indian-cooking-notes",
+      "kind": "instruction",
+      "text": "Approximately 20–25 minutes, assuming ingredients are prepared. Heat oil or ghee in the same pan. Add mustard seeds. Once they begin popping, add urad dal and chana dal. Stir until the dals become lightly golden. Carefully add dry curry leaves, keeping clear of splattering oil.",
+      "techniques": [
+        "Prepare the tempering",
+        "Dry roasting and heat management"
+      ],
+      "locator": "Prepare the tempering"
+    },
+    {
+      "id": "rava-upma-2-tips",
+      "source_id": "south-indian-cooking-notes",
+      "kind": "explanation",
+      "text": "The order of ingredients matters. The dals should not turn dark brown. Oil should not reach its smoking point. Curry leaves should be reasonably dry to reduce splattering. Warn the learner about hot oil and potential splatter.",
+      "techniques": [
+        "Prepare the tempering",
+        "Dry roasting and heat management"
+      ],
+      "locator": "Prepare the tempering"
+    },
+    {
+      "id": "rava-upma-2-cue",
+      "source_id": "south-indian-cooking-notes",
+      "kind": "checkpoint",
+      "text": "Mustard seeds begin to pop. The dals develop a light golden colour. A fragrant aroma develops. Curry leaves may crackle when added.",
+      "techniques": [
+        "Prepare the tempering",
+        "Dry roasting and heat management"
+      ],
+      "locator": "Prepare the tempering"
+    },
+    {
+      "id": "rava-upma-3-method",
+      "source_id": "south-indian-cooking-notes",
+      "kind": "instruction",
+      "text": "Approximately 20–25 minutes, assuming ingredients are prepared. Add chopped onions, ginger and green chilli. Stir over medium heat. Continue until the onions soften and become translucent.",
+      "techniques": [
+        "Sauté the aromatics",
+        "Dry roasting and heat management"
+      ],
+      "locator": "Sauté the aromatics"
+    },
+    {
+      "id": "rava-upma-3-tips",
+      "source_id": "south-indian-cooking-notes",
+      "kind": "explanation",
+      "text": "The goal is to soften the onions, not caramelize them. Finely chopped ingredients cook more evenly. Chilli quantity can be adjusted based on preference.",
+      "techniques": [
+        "Sauté the aromatics",
+        "Dry roasting and heat management"
+      ],
+      "locator": "Sauté the aromatics"
+    },
+    {
+      "id": "rava-upma-3-cue",
+      "source_id": "south-indian-cooking-notes",
+      "kind": "checkpoint",
+      "text": "Onions become translucent. The raw onion and ginger aroma softens. Ingredients remain moist without significant browning.",
+      "techniques": [
+        "Sauté the aromatics",
+        "Dry roasting and heat management"
+      ],
+      "locator": "Sauté the aromatics"
+    },
+    {
+      "id": "rava-upma-4-method",
+      "source_id": "south-indian-cooking-notes",
+      "kind": "instruction",
+      "text": "Approximately 20–25 minutes, assuming ingredients are prepared. Carefully add 2.5 cups of water. Add salt and stir. Increase the heat sufficiently to bring the water to a rolling boil.",
+      "techniques": [
+        "Bring the water to a boil",
+        "Dry roasting and heat management"
+      ],
+      "locator": "Bring the water to a boil"
+    },
+    {
+      "id": "rava-upma-4-tips",
+      "source_id": "south-indian-cooking-notes",
+      "kind": "explanation",
+      "text": "The starting water-to-rava ratio is 2.5:1 by volume. The ratio may require adjustment depending on rava coarseness and preferred texture. Too little water can produce dry upma. Too much water can produce a mushy texture.",
+      "techniques": [
+        "Bring the water to a boil",
+        "Dry roasting and heat management"
+      ],
+      "locator": "Bring the water to a boil"
+    },
+    {
+      "id": "rava-upma-4-cue",
+      "source_id": "south-indian-cooking-notes",
+      "kind": "checkpoint",
+      "text": "Active bubbling across the water surface. Salt has dissolved. The aromatic ingredients are evenly distributed.",
+      "techniques": [
+        "Bring the water to a boil",
+        "Dry roasting and heat management"
+      ],
+      "locator": "Bring the water to a boil"
+    },
+    {
+      "id": "rava-upma-5-method",
+      "source_id": "south-indian-cooking-notes",
+      "kind": "instruction",
+      "text": "Approximately 20–25 minutes, assuming ingredients are prepared. Reduce the heat to low. Gradually sprinkle the roasted rava into the hot water. Stir continuously with the other hand. Continue until the mixture thickens evenly and absorbs most of the water.",
+      "techniques": [
+        "Incorporate the rava",
+        "Dry roasting and heat management"
+      ],
+      "locator": "Incorporate the rava"
+    },
+    {
+      "id": "rava-upma-5-tips",
+      "source_id": "south-indian-cooking-notes",
+      "kind": "explanation",
+      "text": "This is the most technique-sensitive step. Adding all the rava at once can cause lumps. Continuous stirring during incorporation is more important than vigorous stirring afterward. The mixture may bubble and release hot steam. If the learner struggles, break the instruction into smaller actions: reduce heat, add a little rava, stir, repeat.",
+      "techniques": [
+        "Incorporate the rava",
+        "Dry roasting and heat management"
+      ],
+      "locator": "Incorporate the rava"
+    },
+    {
+      "id": "rava-upma-5-cue",
+      "source_id": "south-indian-cooking-notes",
+      "kind": "checkpoint",
+      "text": "Rava absorbs water and expands. The mixture thickens progressively. There are no significant dry pockets or large lumps. Excess free water gradually disappears.",
+      "techniques": [
+        "Incorporate the rava",
+        "Dry roasting and heat management"
+      ],
+      "locator": "Incorporate the rava"
+    },
+    {
+      "id": "rava-upma-6-method",
+      "source_id": "south-indian-cooking-notes",
+      "kind": "instruction",
+      "text": "Approximately 20–25 minutes, assuming ingredients are prepared. Cover the pan and cook briefly on low heat. Turn off the heat. Allow the upma to rest for approximately two minutes. Remove the lid carefully and gently fluff using a spatula. Add lemon juice and coriander if desired.",
+      "techniques": [
+        "Rest, fluff and finish",
+        "Dry roasting and heat management"
+      ],
+      "locator": "Rest, fluff and finish"
+    },
+    {
+      "id": "rava-upma-6-tips",
+      "source_id": "south-indian-cooking-notes",
+      "kind": "explanation",
+      "text": "Resting allows moisture to distribute more evenly. Excessive cooking can dry out the upma. Avoid aggressively stirring the finished mixture.",
+      "techniques": [
+        "Rest, fluff and finish",
+        "Dry roasting and heat management"
+      ],
+      "locator": "Rest, fluff and finish"
+    },
+    {
+      "id": "rava-upma-6-cue",
+      "source_id": "south-indian-cooking-notes",
+      "kind": "checkpoint",
+      "text": "Soft, moist grains. Relatively fluffy and separable texture. No significant visible excess water. Balanced seasoning and pleasant roasted aroma.",
+      "techniques": [
+        "Rest, fluff and finish",
+        "Dry roasting and heat management"
+      ],
+      "locator": "Rest, fluff and finish"
+    },
+    {
+      "id": "rava-upma-help-0",
+      "source_id": "south-indian-cooking-notes",
+      "kind": "recommendation",
+      "text": "It's becoming lumpy. Rava may have been added too quickly. Reduce heat and gently break up lumps.",
+      "techniques": [
+        "It's becoming lumpy."
+      ],
+      "locator": "Troubleshooting"
+    },
+    {
+      "id": "rava-upma-help-1",
+      "source_id": "south-indian-cooking-notes",
+      "kind": "recommendation",
+      "text": "It feels too dry. Add small amounts of hot water incrementally and allow absorption.",
+      "techniques": [
+        "It feels too dry."
+      ],
+      "locator": "Troubleshooting"
+    },
+    {
+      "id": "rava-upma-help-2",
+      "source_id": "south-indian-cooking-notes",
+      "kind": "recommendation",
+      "text": "It's too watery. Continue cooking gently, uncovered, until excess moisture reduces.",
+      "techniques": [
+        "It's too watery."
+      ],
+      "locator": "Troubleshooting"
+    },
+    {
+      "id": "rava-upma-help-3",
+      "source_id": "south-indian-cooking-notes",
+      "kind": "recommendation",
+      "text": "The rava smells burnt. Stop roasting. If noticeably burnt, restart with fresh rava.",
+      "techniques": [
+        "The rava smells burnt."
+      ],
+      "locator": "Troubleshooting"
+    },
+    {
+      "id": "rava-upma-help-4",
+      "source_id": "south-indian-cooking-notes",
+      "kind": "recommendation",
+      "text": "The upma is sticky. Review hydration ratio, rava incorporation and excessive stirring.",
+      "techniques": [
+        "The upma is sticky."
+      ],
+      "locator": "Troubleshooting"
+    },
+    {
+      "id": "rava-upma-help-5",
+      "source_id": "south-indian-cooking-notes",
+      "kind": "recommendation",
+      "text": "The mustard seeds aren't popping. Oil may not be sufficiently warm. Heat gradually without allowing it to smoke.",
+      "techniques": [
+        "The mustard seeds aren't popping."
+      ],
+      "locator": "Troubleshooting"
+    },
+    {
+      "id": "rava-upma-help-6",
+      "source_id": "south-indian-cooking-notes",
+      "kind": "recommendation",
+      "text": "The onions are turning brown. Reduce the heat. They only need to become translucent.",
+      "techniques": [
+        "The onions are turning brown."
+      ],
+      "locator": "Troubleshooting"
+    },
+    {
+      "id": "rava-upma-help-7",
+      "source_id": "south-indian-cooking-notes",
+      "kind": "recommendation",
+      "text": "I only have pre-roasted rava. Shorten or skip the initial roasting step as appropriate.",
+      "techniques": [
+        "I only have pre-roasted rava."
+      ],
+      "locator": "Troubleshooting"
+    },
+    {
+      "id": "rava-upma-help-8",
+      "source_id": "south-indian-cooking-notes",
+      "kind": "recommendation",
+      "text": "I don't have curry leaves. Continue without them, explaining the resulting flavour difference.",
+      "techniques": [
+        "I don't have curry leaves."
+      ],
+      "locator": "Troubleshooting"
+    },
+    {
+      "id": "rava-upma-help-9",
+      "source_id": "south-indian-cooking-notes",
+      "kind": "recommendation",
+      "text": "I want to add vegetables. Small, evenly chopped vegetables can be incorporated during the sautéing stage; adjust cooking time.",
+      "techniques": [
+        "I want to add vegetables."
+      ],
+      "locator": "Troubleshooting"
+    }
+  ],
+  "activities": [
+    {
+      "id": "rava-upma",
+      "title": "Make a fluffy rava upma",
+      "description": "Make two servings in about 20–25 minutes with the ingredients prepared. Learn to prepare a classic South Indian breakfast while developing fundamental cooking techniques, including dry roasting, tempering, sautéing, heat control and moisture management.",
+      "materials": [
+        "Rava (semolina): 1 cup",
+        "Water: 2.5 cups",
+        "Oil or ghee: 2 tablespoons",
+        "Mustard seeds: ½ teaspoon",
+        "Urad dal: 1 teaspoon",
+        "Chana dal: 1 teaspoon",
+        "Onion: 1 small, finely chopped",
+        "Green chilli: 1, chopped",
+        "Ginger: 1 teaspoon, finely chopped",
+        "Curry leaves: 8–10",
+        "Salt: to taste",
+        "Lemon juice: 1 teaspoon, optional",
+        "Chopped coriander: optional"
+      ],
+      "equipment": [
+        "Heavy-bottomed pan or kadai",
+        "Spatula",
+        "Measuring cups and spoons",
+        "Knife and chopping board",
+        "Lid"
+      ],
+      "reflection_question": "How would you describe the texture of your upma after fluffing it?",
+      "steps": [
+        {
+          "id": "rava-upma-1",
+          "title": "Roast the rava",
+          "instruction": "If your rava is already roasted and fragrant, skip roasting. Heat a dry pan over low-to-medium heat. Add the rava. Stir continuously to distribute heat evenly. Once sufficiently roasted, transfer it to a separate bowl.",
+          "checkpoint": "Mild nutty aroma. Grains become relatively free-flowing. Little to no significant colour change. No burnt smell or darkened grains.",
+          "knowledge_ids": [
+            "rava-upma-1-method",
+            "rava-upma-1-tips",
+            "rava-upma-1-cue",
+            "rava-upma-recipe"
+          ],
+          "timer_presets": [
+            {
+              "id": "check-roast",
+              "label": "Check roast",
+              "duration_seconds": 240
+            }
+          ]
+        },
+        {
+          "id": "rava-upma-2",
+          "title": "Prepare the tempering",
+          "instruction": "Heat oil or ghee in the same pan. Add mustard seeds. Once they begin popping, add urad dal and chana dal. Stir until the dals become lightly golden. Carefully add dry curry leaves, keeping clear of splattering oil.",
+          "checkpoint": "Mustard seeds begin to pop. The dals develop a light golden colour. A fragrant aroma develops. Curry leaves may crackle when added.",
+          "knowledge_ids": [
+            "rava-upma-2-method",
+            "rava-upma-2-tips",
+            "rava-upma-2-cue"
+          ]
+        },
+        {
+          "id": "rava-upma-3",
+          "title": "Sauté the aromatics",
+          "instruction": "Add chopped onions, ginger and green chilli. Stir over medium heat. Continue until the onions soften and become translucent.",
+          "checkpoint": "Onions become translucent. The raw onion and ginger aroma softens. Ingredients remain moist without significant browning.",
+          "knowledge_ids": [
+            "rava-upma-3-method",
+            "rava-upma-3-tips",
+            "rava-upma-3-cue"
+          ]
+        },
+        {
+          "id": "rava-upma-4",
+          "title": "Bring the water to a boil",
+          "instruction": "Carefully add 2.5 cups of water. Add salt and stir. Increase the heat sufficiently to bring the water to a rolling boil.",
+          "checkpoint": "Active bubbling across the water surface. Salt has dissolved. The aromatic ingredients are evenly distributed.",
+          "knowledge_ids": [
+            "rava-upma-4-method",
+            "rava-upma-4-tips",
+            "rava-upma-4-cue"
+          ]
+        },
+        {
+          "id": "rava-upma-5",
+          "title": "Incorporate the rava",
+          "instruction": "Reduce the heat to low. Gradually sprinkle the roasted rava into the hot water. Stir continuously with the other hand. Continue until the mixture thickens evenly and absorbs most of the water.",
+          "checkpoint": "Rava absorbs water and expands. The mixture thickens progressively. There are no significant dry pockets or large lumps. Excess free water gradually disappears.",
+          "knowledge_ids": [
+            "rava-upma-5-method",
+            "rava-upma-5-tips",
+            "rava-upma-5-cue"
+          ]
+        },
+        {
+          "id": "rava-upma-6",
+          "title": "Rest, fluff and finish",
+          "instruction": "Cover the pan and cook briefly on low heat. Turn off the heat. Allow the upma to rest for approximately two minutes. Remove the lid carefully and gently fluff using a spatula. Add lemon juice and coriander if desired.",
+          "checkpoint": "Soft, moist grains. Relatively fluffy and separable texture. No significant visible excess water. Balanced seasoning and pleasant roasted aroma.",
+          "knowledge_ids": [
+            "rava-upma-6-method",
+            "rava-upma-6-tips",
+            "rava-upma-6-cue"
+          ],
+          "timer_presets": [
+            {
+              "id": "rest",
+              "label": "Rest",
+              "duration_seconds": 120
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Button } from "../../components/button";
-import { Field } from "../../components/field";
+import { AudioLines } from "lucide-react";
 import type { JournalDraft, Practice, WrapAction, WrapDetail } from "../workshops/learning-client";
 
 export const journalSections: [keyof JournalDraft, string][] = [
@@ -31,22 +31,21 @@ export function PracticeWrap({ practice, detail, busy, starting, onAction, onSta
   return (
     <section className="practice-panel wrap-panel" key={wrap.stage} data-wrap-stage={wrap.stage}>
       {wrap.stage === "reflection" && <>
-        <h2>{wrap.question || "Reflect on your practice"}</h2>
-        <form key={wrap.version} className="flow-form" onSubmit={(event) => {
-          event.preventDefault();
-          onAction("answer", { answer: String(new FormData(event.currentTarget).get("answer") ?? "") });
-        }}>
-          <Field label="Write a response"><textarea name="answer" required maxLength={1200} rows={2} /></Field>
-          <Button variant={wrap.responses.length ? "secondary" : "primary"} disabled={busy}>Add reflection</Button>
-        </form>
+        {wrap.responses.length > 0 && <ol className="plain-list reflection-thread">
+          {wrap.responses.map((entry, index) => <li key={index}>
+            <p>{entry.question}</p>
+            <p className="reflection-reply" dir="auto">{entry.answer}</p>
+          </li>)}
+        </ol>}
+        <div className="reflection-prompt" aria-live="polite">
+          <span className="stage-label"><AudioLines aria-hidden="true" size={18} /> Your coach</span>
+          <h2>{wrap.question || "What stood out to you today?"}</h2>
+        </div>
+        {wrap.responses.length > 0 && <Button disabled={busy} onClick={() => onAction("draft")}>Review journal</Button>}
         <div className="flow-actions">
-          {!!wrap.responses.length && <Button variant="primary" disabled={busy} onClick={() => onAction("draft")}>Review journal</Button>}
           <Button variant="quiet" disabled={busy} onClick={() => onAction("postpone")}>Reflect later</Button>
           <Button variant="quiet" disabled={busy} onClick={() => onAction("skip")}>Skip reflection</Button>
         </div>
-        {!!wrap.responses.length && <details><summary>Your reflections</summary>
-          {wrap.responses.map((entry, index) => <p key={index}><strong>{entry.question}</strong> {entry.answer}</p>)}
-        </details>}
       </>}
       {wrap.stage === "journal" && <>
         <div><h2>Review your journal</h2><p>{practice.completed_steps} of {practice.steps.length} steps completed</p></div>

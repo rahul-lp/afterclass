@@ -163,6 +163,10 @@ def validated_response[T: BaseModel](contract: type[T], result: Response) -> T |
         return None
 
 
+class InvalidDecision(ProviderFailure):
+    pass
+
+
 class OpenAI:
     def __init__(self, client: AsyncOpenAI):
         self.client = client
@@ -171,6 +175,18 @@ class OpenAI:
         self, model: str, contract: type[T], fragments: tuple[str, ...], context: dict, inspect: Inspect,
         *, chain: LunaChain | None = None, current: Callable[[], bool] | None = None, tool: Tools | None = None,
     ) -> T:
+        try:
+            return await self._invoke(model, contract, fragments, context, inspect, chain, current, tool)
+        except InvalidDecision:
+            if contract is not Decision or not current or not current():
+                raise
+            # LunaChain clears its parent on validation failure. Reuse the turn's
+            # tool cache so retrying cannot repeat a timer mutation.
+            await inspect({"stage": "decision_retry", "operation": contract.__name__})
+            return await self._invoke(model, contract, fragments, context, inspect, chain, current, tool)
+
+    async def _invoke[T: BaseModel](self, model: str, contract: type[T], fragments, context, inspect,
+                                   chain, current, tool) -> T:
         prompt, hashes = compose(*fragments)
         name = contract.__name__
         await inspect({"stage": "composition", "operation": name, "fragments": hashes, "prompt": prompt, "input": context})
@@ -221,7 +237,7 @@ class OpenAI:
             await inspect({"stage": "invocation", "operation": name, "model": model, "raw": output,
                            "validated": False, "latency_ms": duration, "usage": usage, "request_id": request_id,
                            **metrics})
-            raise ProviderFailure("The coach's structured response was incomplete or invalid.")
+            raise InvalidDecision("The coach's structured response was incomplete or invalid.")
         LOGGER.info("voice operation=%s model=%s elapsed_ms=%s request=%s transport=%s chained=%s input_bytes=%s",
                     name, model, duration, request_id, metrics["transport"], metrics["chained"], metrics["input_bytes"])
         await inspect({"stage": "invocation", "operation": name, "model": model, "raw": output,

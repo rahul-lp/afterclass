@@ -3,7 +3,7 @@
 /* eslint-disable @next/next/no-img-element */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AudioLines, Mic, MicOff, Square } from "lucide-react";
+import { AudioLines, Mic, MicOff, PhoneOff } from "lucide-react";
 import type { Exchange, WrapDetail } from "../workshops/learning-client";
 import { Button } from "../../components/button";
 import { GlassSurface } from "../../components/glass-surface";
@@ -25,6 +25,8 @@ type Card = {
 };
 type Trace = { stage: string; operation: string; trace: string };
 export type VoiceDisplay = {
+  replyButton: ReactNode;
+  voiceNotice: string;
   controls: ReactNode;
   visual: ReactNode;
   coach: ReactNode;
@@ -568,23 +570,39 @@ export function Voice<P extends { version: number }>(
     : status === "idle" ? ended ? "Voice session ended · microphone disconnected" : "Microphone disconnected"
     : status === "connecting" ? "Connecting · wait for Listening" : muted ? "Muted" : speaking ? "Coach speaking" : thinking ? "Thinking" : "Listening";
   const voiceMode = status === "listening" ? muted ? "muted" : speaking ? "speaking" : thinking ? "thinking" : "listening" : status;
+  const replyButton = !availability.unavailable && (
+    <Button type="button" className="voice-start" onClick={() => void start()}>
+      <Mic aria-hidden="true" />Reply by voice
+    </Button>
+  );
   const controls = <GlassSurface className="voice-controls">
     <span className="voice-indicator" data-state={voiceMode}>
-      <span className="voice-orb" aria-hidden="true">
-        {voiceMode === "speaking" || voiceMode === "listening" ? <AudioLines /> : muted || status === "idle" ? <MicOff /> : <Mic />}
-      </span>
+      {voiceMode === "listening" || voiceMode === "thinking" || voiceMode === "speaking" ? (
+        <span className="voice-wave" aria-hidden="true">
+          {[8, 16, 24, 14, 28, 20, 12, 22, 10].map((height, index) =>
+            <span key={index} style={{ height, animationDelay: `-${index * 115}ms` }} />
+          )}
+        </span>
+      ) : (
+        <span className="voice-orb" aria-hidden="true">
+          {muted || status === "idle" ? <MicOff /> : <Mic />}
+        </span>
+      )}
       <span role="status">{stateLabel}</span>
     </span>
     <div className="voice-actions">
       {status === "idle"
-        ? <Button variant="primary" type="button" disabled={!!availability.unavailable} onClick={() => void start()}>{reconnect ? "Reconnect voice" : startLabel}</Button>
+        ? <Button variant="primary" type="button" disabled={!!availability.unavailable} onClick={() => void start()}>
+            {practiceId && <AudioLines aria-hidden="true" />}
+            {reconnect ? "Reconnect voice" : startLabel}
+          </Button>
         : <>
           {audioBlocked && <Button type="button" onClick={() => void enableNativeAudio()}>Play audio</Button>}
           <Button type="button" aria-label={muted ? "Unmute microphone" : "Mute microphone"} aria-pressed={muted}
             title={muted ? "Unmute microphone" : "Mute microphone"} className="voice-icon-button"
             disabled={status !== "listening"} onClick={toggleMute}>{muted ? <Mic aria-hidden="true" /> : <MicOff aria-hidden="true" />}</Button>
-          <Button type="button" aria-label="Disconnect voice" title="Disconnect voice" className="voice-icon-button"
-            onClick={disconnectVoice}><Square aria-hidden="true" /></Button>
+          <Button type="button" aria-label="Disconnect voice" title="Disconnect voice" className="voice-icon-button voice-disconnect"
+            onClick={disconnectVoice}><PhoneOff aria-hidden="true" /></Button>
         </>}
     </div>
     {availability.unavailable && <p className="source-label voice-control-note">Voice is unavailable right now.</p>}
@@ -647,7 +665,7 @@ export function Voice<P extends { version: number }>(
   );
 
   return <>{inspector}{renderWorkspace
-    ? renderWorkspace({ controls, visual, coach, transcript: conversation, status })
+    ? renderWorkspace({ replyButton, voiceNotice: notice, controls, visual, coach, transcript: conversation, status })
     : <section className="surface flow-panel voice-panel" aria-label="Voice recall">
         {controls}{coach}{conversation}
       </section>}</>;

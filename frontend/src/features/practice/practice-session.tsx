@@ -1,7 +1,8 @@
 "use client";
 
-import { Check, ChevronLeft, ChevronRight, CircleCheck, Pause, Play } from "lucide-react";
+import { Bean, Blend, Coffee, Droplets, Filter, Layers, Origami, Ruler, Scale, Square, Thermometer, Timer, CookingPot, Check, ChevronLeft, ChevronRight, CircleCheck, SquareCheck, Play } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { VoiceInput } from "../../components/voice-input";
 import { Button } from "../../components/button";
 import { BackLink } from "../../components/page-header";
 import { Field } from "../../components/field";
@@ -11,6 +12,16 @@ import { PracticeInspector } from "./practice-inspector";
 import { PracticeTimer, usePracticeTimer } from "./practice-timer";
 import { PracticeWrap } from "./practice-wrap";
 import { Voice, type VoiceStatus } from "../voice/voice";
+
+function EquipmentIcon({ item }: { item: string }) {
+  const Icon = /grinder/i.test(item) ? Blend : /coffee/i.test(item) ? Bean :
+    /water/i.test(item) ? Droplets : /filter|dripper/i.test(item) ? Filter :
+    /mug/i.test(item) ? Coffee : /kettle/i.test(item) ? CookingPot :
+    /scale/i.test(item) ? Scale : /timer/i.test(item) ? Timer :
+    /thermometer/i.test(item) ? Thermometer : /paper/i.test(item) ? Origami :
+    /folder/i.test(item) ? Ruler : /surface/i.test(item) ? Square : Layers;
+  return <Icon aria-hidden="true" />;
+}
 
 export function PracticeSession({ details, workshop, voice, starting, onChange, onStart }: {
   details: PracticeDetail;
@@ -101,13 +112,18 @@ export function PracticeSession({ details, workshop, voice, starting, onChange, 
   const inProgress = practice.status === "active" || practice.status === "paused";
   const timer = usePracticeTimer(practice.id, inProgress);
   const preparing = practice.status === "preparing";
+  const items = preparing && activity ? Array.from(new Set([...activity.materials, ...activity.equipment])) : [];
+  const reflecting = finished && wrap?.wrap.stage === "reflection";
   const completed = wrap?.wrap.stage === "closed" || practice.status === "abandoned";
   const stageLabel = preparing ? "Preparation" : inProgress ? practice.status === "paused" ? "Paused" : "Guided practice"
     : completed ? "Session overview" : wrap?.wrap.stage === "journal" ? "Journal review"
     : wrap?.wrap.stage === "closure" ? "Closure" : "Reflection";
-  const voiceLabel = preparing ? "Start guided voice"
-    : inProgress ? "Start voice" : completed ? "Start voice review" : "Continue by voice";
+  const voiceLabel = preparing || inProgress ? "Start Guided Practice" : completed ? "Start voice review" : "Continue by voice";
   useEffect(() => { body.current?.scrollTo(0, 0); }, [endOpen, stageLabel, visibleIndex]);
+
+  useEffect(() => {
+    if (reflecting && body.current) body.current.scrollTop = body.current.scrollHeight;
+  }, [reflecting, wrap?.wrap.responses.length]);
 
   function done() {
     if (!step || viewed !== null && visibleIndex !== defaultIndex) return;
@@ -135,7 +151,7 @@ export function PracticeSession({ details, workshop, voice, starting, onChange, 
       stateVersion={practice.version} wrapVersion={wrap?.wrap.version} disconnect={disconnect} onPractice={updatePractice} onReconnect={reloadForVoice}
       timerRevision={timer.sample?.timer.revision} onTimer={timer.receive}
       onWrap={(value) => setWrap((current) => current && current.wrap.version > value.wrap.version ? current : value)}
-      renderWorkspace={({ controls, visual, coach, transcript, status: voiceState }) => (
+      renderWorkspace={({ replyButton, voiceNotice, controls, visual, coach, transcript, status: voiceState }) => (
         <div className="practice-workspace" data-stage={inProgress ? "execution" : preparing ? "preparation" : "review"}>
           <header className="practice-header">
             <div className="practice-header-top">
@@ -145,6 +161,10 @@ export function PracticeSession({ details, workshop, voice, starting, onChange, 
             </div>
             <div className="practice-title-row">
               <div><p className="stage-label">{voiceState === "closing" ? "Closure" : stageLabel}</p><h1>{practice.title}</h1></div>
+              {preparing && <Button className="ready-action" type="submit" form="practice-preparation"
+                disabled={busy || voiceState === "closing"} aria-label="Ready to practice" title="Ready to practice">
+                <Check aria-hidden="true" /><span>Ready</span>
+              </Button>}
               {inProgress && <p className="step-count">Step {defaultIndex + 1} of {practice.steps.length}</p>}
             </div>
             {inProgress && <div className="step-progress" role="progressbar" aria-label="Steps completed"
@@ -155,7 +175,7 @@ export function PracticeSession({ details, workshop, voice, starting, onChange, 
           </header>
 
           <div className="practice-body" ref={body}>
-            {status && <p role="status">{status}</p>}
+            {!reflecting && status && <p role="status">{status}</p>}
             {endOpen && (preparing || inProgress) && <section className="practice-panel">
               <h2>End this attempt?</h2><p>Finish early to keep your progress and reflect, or disconnect voice and continue later.</p>
               <div className="flow-actions">
@@ -168,64 +188,84 @@ export function PracticeSession({ details, workshop, voice, starting, onChange, 
                 }}>Abandon attempt</Button>
               </div>
             </section>}
-            {preparing && <section className="practice-panel">
-              <h2>Get ready</h2>
-              {activity && <ul className="materials-list">{Array.from(new Set([...activity.materials, ...activity.equipment])).map((item) =>
-                <li key={item}><label><input type="checkbox" disabled={busy}
-                  checked={practice.equipment_checked?.includes(item) ?? false}
-                  onChange={(event) => checkEquipment(item, event.currentTarget.checked)} /> {item}</label></li>)}</ul>}
-              {practice.focus && <aside className="sensory-check"><strong>Focus from last time</strong><p>{practice.focus}</p>
-                <p className="source-label">Keep it, change it, or clear it in Preparation notes.</p></aside>}
+            {preparing && <section className="practice-panel preparation-panel">
+              <div className="section-heading">
+                <h2>Get ready</h2>
+                {items.length > 0 && <span className="ready-count" aria-live="polite">
+                  {items.filter(item => practice.equipment_checked?.includes(item)).length} of {items.length} ready
+                </span>}
+              </div>
+              <ul className="materials-list">{items.map(item =>
+                <li key={item}><label>
+                  <EquipmentIcon item={item} />
+                  <span>{item}</span>
+                  <input type="checkbox" disabled={busy} checked={practice.equipment_checked?.includes(item) ?? false}
+                    onChange={event => checkEquipment(item, event.currentTarget.checked)} />
+                </label></li>)}</ul>
               <details>
                 <summary>Preparation notes</summary>
                 <form id="practice-preparation" className="flow-form" onSubmit={prepare}>
                   <Field label="Materials or constraints"><input name="context" maxLength={500} defaultValue={practice.context} /></Field>
-                  <Field label="Focus for this attempt"><input name="focus" maxLength={500} defaultValue={practice.focus} /></Field>
                 </form>
               </details>
-              <Button variant="primary" type="submit" form="practice-preparation" disabled={busy}>Ready to practise</Button>
             </section>}
             {inProgress && step && <article className="practice-panel step-widget" key={step.id}>
               <div className="step-content">
                 {visibleIndex !== defaultIndex && <p className="stage-label">Viewing step {visibleIndex + 1}</p>}
                 <h2>{step.title}</h2>
-                <p className="step-instruction">{step.instruction}</p>
               </div>
-              {visual && <div className="step-visual">{visual}</div>}
               <div className="step-checkpoints">
                 {step.checkpoint && <aside className="sensory-check"><strong><CircleCheck aria-hidden="true" /> Look for</strong><p>{step.checkpoint}</p></aside>}
                 {step.id === practice.coaching_step_id && <aside className="sensory-check">
                   <strong>Try this check</strong><p>{practice.focus}</p>
-                  <p>Before moving on, check what changed. Keep the rest of your setup the same where possible.</p>
                 </aside>}
                 {step.adapted && <p className="source-label">Adapted during this session</p>}
                 {visibleIndex !== defaultIndex && <Button type="button" onClick={() => setViewed(null)}>Return to current step</Button>}
               </div>
+              {visual && <div className="step-visual">{visual}</div>}
+              <section className="step-directions">
+                <h3 className="stage-label">Step instructions</h3>
+                <p className="step-instruction">{step.instruction}</p>
+              </section>
             </article>}
             {voiceState === "closing" && <section className="practice-panel"><h2>Closing the session</h2><p>Your microphone is disconnected.</p></section>}
             {voiceState !== "closing" && !preparing && !inProgress && <PracticeWrap practice={practice} detail={wrap} busy={busy}
               starting={starting} onAction={wrapAction} onStart={() => onStart(practice.activity_id)} />}
-            {transcript}
+            {!inProgress && transcript}
           </div>
 
           <footer className="practice-footer">
             {coach}
             {inProgress && step && <nav className="step-navigation" aria-label="Step navigation">
               <Button type="button" disabled={visibleIndex === 0} onClick={() => setViewed(visibleIndex - 1)}><ChevronLeft aria-hidden="true" /> Previous</Button>
-              <Button type="button" variant="primary" disabled={busy || practice.status !== "active" || visibleIndex !== defaultIndex}
-                onClick={done}>Done with step <Check aria-hidden="true" /></Button>
+              {practice.status === "paused" ? (
+                <Button type="button" disabled={busy} onClick={() => transition(practice, "resume")}>
+                  <Play aria-hidden="true" />Resume practice
+                </Button>
+              ) : (
+                <Button type="button" className="step-done" disabled={busy || practice.status !== "active" || visibleIndex !== defaultIndex}
+                  onClick={done}><SquareCheck aria-hidden="true" />Done with step</Button>
+              )}
               <Button type="button" disabled={visibleIndex >= practice.steps.length - 1} onClick={() => setViewed(visibleIndex + 1)}>Next <ChevronRight aria-hidden="true" /></Button>
             </nav>}
-            {inProgress && <PracticeTimer model={timer} presets={practice.steps[defaultIndex]?.timer_presets ?? []} />}
-            <div className="practice-voice-row">
-              {inProgress && <Button type="button" className="practice-pause" title={practice.status === "paused" ? "Resume practice" : "Pause practice"}
-                aria-label={practice.status === "paused" ? "Resume practice" : "Pause practice"} disabled={busy}
-                onClick={() => transition(practice, practice.status === "paused" ? "resume" : "pause")}>
-                {practice.status === "paused" ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
-                <span>{practice.status === "paused" ? "Resume" : "Pause"}</span>
-              </Button>}
-              {(practice.status !== "abandoned" || voiceState !== "idle") && controls}
-            </div>
+            {inProgress && <PracticeTimer model={timer} />}
+            {reflecting && status && <p role="status">{status}</p>}
+            {reflecting && voiceState === "idle" ? (
+              <form className="flow-form recall-composer reflection-composer" key={wrap.wrap.version}
+                onSubmit={event => {
+                  event.preventDefault();
+                  const answer = String(new FormData(event.currentTarget).get("answer") ?? "").trim();
+                  if (!busy && answer) wrapAction("answer", { answer });
+                }}>
+                {(voice.unavailable || voiceNotice) && <p className="source-label" role="status">{voice.unavailable || voiceNotice}</p>}
+                <VoiceInput name="answer" aria-label="Your reflection" placeholder="Type your reply…" maxLength={1200}
+                  readOnly={busy} busy={busy} voiceButton={!busy && replyButton} sendLabel="Send reflection" />
+              </form>
+            ) : (
+              <div className="practice-voice-row">
+                {(practice.status !== "abandoned" || voiceState !== "idle") && controls}
+              </div>
+            )}
           </footer>
         </div>
       )} />

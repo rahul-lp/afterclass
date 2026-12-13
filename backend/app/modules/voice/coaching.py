@@ -51,6 +51,13 @@ REJECTED = ("I couldn’t make that change. Tell me what you’d like to do with
             "Yeh change nahi hua. Is step mein aap kya karna chahenge?")
 
 
+def step_guidance(practice):
+    step = active_step(practice)
+    if practice and practice.status == "active" and step:
+        return spoken(step["instruction"], limit=145)
+    return None
+
+
 class Coach:
     def __init__(
         self, browser: WebSocket, settings: VoiceSettings, ai: OpenAI,
@@ -223,6 +230,8 @@ class Coach:
         trace = str(uuid4())
 
         async def inspect(data):
+            if diagnostics and data["stage"] == "decision_retry":
+                diagnostics("luna_validation_retry")
             if data["stage"] == "invocation" and isinstance(data.get("validated"), dict):
                 proposal = data["validated"]
                 self.diagnostic("luna_proposal", generation=generation, trace=trace, operation=data["operation"],
@@ -303,6 +312,14 @@ class Coach:
             if decision.command == "disconnect":
                 await self.end_voice()
                 return
+            if decision.command == "prepare" and practice.status == "active":
+                # The learner may already have pressed Ready while voice was connecting.
+                decision = decision.model_copy(update={
+                    "command": "none", "policy": "speak", "cue_step_id": None,
+                    "speech": step_guidance(practice) or "", "card": "", "evidence": [],
+                })
+                if diagnostics:
+                    diagnostics("already_prepared", state_version=practice.version)
             try:
                 committed, command = self.apply(decision, practice)
             except Conflict:
@@ -372,6 +389,17 @@ class Coach:
                 await no_speech()
         except (ProviderFailure, Missing) as error:
             if generation == self.generation:
+                if isinstance(error, ProviderFailure) and not self.closing and self.practice_id:
+                    _, latest = self.snapshot()
+                    cue = step_guidance(latest)
+                    if cue:
+                        if accepted:
+                            accepted()
+                        if diagnostics:
+                            diagnostics("luna_failure", recovery="current_step")
+                        await self.send("guidance", generation=generation, title="Practice coach", text=cue)
+                        await self.reply(text, cue, self.language, generation, deliver)
+                        return
                 await self.send("notice", detail=str(error))
                 if diagnostics and isinstance(error, ProviderFailure) and not self.closing:
                     diagnostics("luna_failure")
@@ -575,6 +603,10 @@ class Coach:
 
     async def conflict_reply(self, text, deliver, generation, language, messages):
         message = messages[LANGUAGE_INDEX[language]]
+        _, latest = self.snapshot()
+        cue = step_guidance(latest)
+        if cue:
+            message = f"{message} {cue}"
         if generation != self.generation:
             return
         await self.send("guidance", generation=generation, title="Practice coach", text=message)

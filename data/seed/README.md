@@ -18,6 +18,8 @@ Use stable lowercase IDs with hyphens and a maximum of 80 characters. Workshop I
 
 Use `illustrative: true` for material written for the demo. For real material use `illustrative: false`, credit the instructor or source, and include only passages and links you have permission to publish. Use `locator` for a verified location such as `00:03:42` or `Handout p. 2`. Preserve the instructor's phrasing where it matters. V1 fixtures are public catalogue data. Keep private learner corrections and private recordings out of these files.
 
+Optional workshop fields include `held_on` (ISO date, YYYY-MM-DD) and `instructor_avatar` (local asset slug matching `frontend/public/mentors/<slug>.svg`).
+
 ## Update safely
 
 - Keep IDs stable when correcting copy or adding a new step. Use a new ID for a new concept.

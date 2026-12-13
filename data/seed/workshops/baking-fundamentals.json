@@ -1,0 +1,453 @@
+{
+  "schema_version": 1,
+  "id": "baking-fundamentals",
+  "title": "Baking Fundamentals",
+  "craft": "Baking",
+  "description": "Learn the fundamentals of baking through a simple vanilla muffin recipe. Explore ingredient measurement, chemical leavening, batter consistency, gentle mixing and doneness assessment. Bake six standard muffins in about 35–45 minutes. Measure all ingredients before mixing. Ensure baking powder is within its usable date. Check your oven type and equipment.\n\nThis recipe uses 180°C in a conventional oven as the starting temperature. A fan-assisted oven may require a lower setting according to its operating instructions.",
+  "instructor_name": "AfterClass",
+  "illustrative": true,
+  "objectives": [
+    "Measure ingredients and distribute the raising agent evenly.",
+    "Fold a tender batter while leaving small lumps.",
+    "Judge doneness by the centre and adjust baking time."
+  ],
+  "sources": [
+    {
+      "id": "baking-fundamentals-notes",
+      "title": "Bake classic vanilla muffins · Practice notes",
+      "kind": "illustrative",
+      "attribution": "AfterClass illustrative module"
+    }
+  ],
+  "knowledge": [
+    {
+      "id": "vanilla-muffins-recipe",
+      "source_id": "baking-fundamentals-notes",
+      "kind": "instruction",
+      "text": "Bake six standard muffins in about 35–45 minutes. All-purpose flour / maida: 125 g; Granulated sugar: 75 g; Baking powder: 1½ teaspoons; Salt: ¼ teaspoon; Egg: 1; Milk: 100 ml; Neutral oil: 50 ml; Vanilla extract: 1 teaspoon.",
+      "techniques": [
+        "ingredients",
+        "measurements",
+        "yield"
+      ],
+      "locator": "Recipe"
+    },
+    {
+      "id": "vanilla-muffins-1-method",
+      "source_id": "baking-fundamentals-notes",
+      "kind": "instruction",
+      "text": "Approximately 35–45 minutes. Set the conventional oven to 180°C. Line the muffin tray with six paper liners. Measure all ingredients accurately. Organize dry and wet ingredients separately.",
+      "techniques": [
+        "Prepare ingredients and oven",
+        "Mise en place and measurement accuracy"
+      ],
+      "locator": "Prepare ingredients and oven"
+    },
+    {
+      "id": "vanilla-muffins-1-tips",
+      "source_id": "baking-fundamentals-notes",
+      "kind": "explanation",
+      "text": "Baking depends more heavily on ingredient proportions than many everyday cooking activities. Weighing flour is preferable to estimating by volume. An oven may take longer than five minutes to preheat. Do not put the muffins into an inadequately preheated oven.",
+      "techniques": [
+        "Prepare ingredients and oven",
+        "Mise en place and measurement accuracy"
+      ],
+      "locator": "Prepare ingredients and oven"
+    },
+    {
+      "id": "vanilla-muffins-1-cue",
+      "source_id": "baking-fundamentals-notes",
+      "kind": "checkpoint",
+      "text": "All ingredients are ready and measured. Muffin liners are securely positioned. The oven indicates that it has reached the intended temperature.",
+      "techniques": [
+        "Prepare ingredients and oven",
+        "Mise en place and measurement accuracy"
+      ],
+      "locator": "Prepare ingredients and oven"
+    },
+    {
+      "id": "vanilla-muffins-2-method",
+      "source_id": "baking-fundamentals-notes",
+      "kind": "instruction",
+      "text": "Approximately 35–45 minutes. Add flour, baking powder, sugar and salt to a mixing bowl. Whisk them together until evenly distributed. Break up any noticeable dry clumps.",
+      "techniques": [
+        "Combine dry ingredients",
+        "Mise en place and measurement accuracy"
+      ],
+      "locator": "Combine dry ingredients"
+    },
+    {
+      "id": "vanilla-muffins-2-tips",
+      "source_id": "baking-fundamentals-notes",
+      "kind": "explanation",
+      "text": "Baking powder needs to be distributed evenly for consistent rising. Whisking is sufficient; sifting is optional if the ingredients are free of significant clumps. Accurate baking powder measurement matters.",
+      "techniques": [
+        "Combine dry ingredients",
+        "Mise en place and measurement accuracy"
+      ],
+      "locator": "Combine dry ingredients"
+    },
+    {
+      "id": "vanilla-muffins-2-cue",
+      "source_id": "baking-fundamentals-notes",
+      "kind": "checkpoint",
+      "text": "Uniform appearance. No obvious clumps of baking powder or flour. Evenly distributed dry ingredients.",
+      "techniques": [
+        "Combine dry ingredients",
+        "Mise en place and measurement accuracy"
+      ],
+      "locator": "Combine dry ingredients"
+    },
+    {
+      "id": "vanilla-muffins-3-method",
+      "source_id": "baking-fundamentals-notes",
+      "kind": "instruction",
+      "text": "Approximately 35–45 minutes. Crack the egg into the second bowl. Add milk, oil and vanilla extract. Whisk until evenly combined.",
+      "techniques": [
+        "Combine wet ingredients",
+        "Mise en place and measurement accuracy"
+      ],
+      "locator": "Combine wet ingredients"
+    },
+    {
+      "id": "vanilla-muffins-3-tips",
+      "source_id": "baking-fundamentals-notes",
+      "kind": "explanation",
+      "text": "There is no need to whip the mixture extensively. Room-temperature ingredients can make mixing easier but are not essential to this oil-based recipe. Do not taste the raw egg mixture.",
+      "techniques": [
+        "Combine wet ingredients",
+        "Mise en place and measurement accuracy"
+      ],
+      "locator": "Combine wet ingredients"
+    },
+    {
+      "id": "vanilla-muffins-3-cue",
+      "source_id": "baking-fundamentals-notes",
+      "kind": "checkpoint",
+      "text": "No large streaks of unbeaten egg. Relatively uniform liquid mixture. Slight surface bubbles are acceptable.",
+      "techniques": [
+        "Combine wet ingredients",
+        "Mise en place and measurement accuracy"
+      ],
+      "locator": "Combine wet ingredients"
+    },
+    {
+      "id": "vanilla-muffins-4-method",
+      "source_id": "baking-fundamentals-notes",
+      "kind": "instruction",
+      "text": "Approximately 35–45 minutes. Pour the wet ingredients into the bowl of dry ingredients. Use a spatula to gently fold the mixtures together. Scrape the bottom and sides of the bowl to incorporate dry pockets. Stop mixing once no significant dry flour pockets remain.",
+      "techniques": [
+        "Fold the batter",
+        "Mise en place and measurement accuracy"
+      ],
+      "locator": "Fold the batter"
+    },
+    {
+      "id": "vanilla-muffins-4-tips",
+      "source_id": "baking-fundamentals-notes",
+      "kind": "explanation",
+      "text": "This is the most technique-sensitive step. Excessive mixing after hydration can develop too much gluten and produce tougher muffins. Do not keep mixing simply to eliminate every small lump. Fold gently rather than beating vigorously. If needed, explain folding as scraping along the bottom of the bowl, lifting the batter and turning it over itself.",
+      "techniques": [
+        "Fold the batter",
+        "Mise en place and measurement accuracy"
+      ],
+      "locator": "Fold the batter"
+    },
+    {
+      "id": "vanilla-muffins-4-cue",
+      "source_id": "baking-fundamentals-notes",
+      "kind": "checkpoint",
+      "text": "Thick, scoopable batter. No significant dry flour pockets. Small lumps are acceptable. The batter does not need to be perfectly smooth.",
+      "techniques": [
+        "Fold the batter",
+        "Mise en place and measurement accuracy"
+      ],
+      "locator": "Fold the batter"
+    },
+    {
+      "id": "vanilla-muffins-5-method",
+      "source_id": "baking-fundamentals-notes",
+      "kind": "instruction",
+      "text": "Approximately 35–45 minutes. Divide the batter evenly among the six muffin liners. Fill each liner approximately two-thirds to three-quarters full. Place the tray on the middle rack of the preheated oven. Set an 18-minute timer for the first check. Begin checking around the lower end of the baking-time range.",
+      "techniques": [
+        "Portion and bake",
+        "Mise en place and measurement accuracy"
+      ],
+      "locator": "Portion and bake"
+    },
+    {
+      "id": "vanilla-muffins-5-tips",
+      "source_id": "baking-fundamentals-notes",
+      "kind": "explanation",
+      "text": "Equal portions help produce consistent baking. Avoid opening the oven unnecessarily during the early baking stages. Baking duration varies with oven calibration, tray size and portion size. Colour alone does not establish doneness. Remind the learner to use oven gloves when handling the hot tray.",
+      "techniques": [
+        "Portion and bake",
+        "Mise en place and measurement accuracy"
+      ],
+      "locator": "Portion and bake"
+    },
+    {
+      "id": "vanilla-muffins-5-cue",
+      "source_id": "baking-fundamentals-notes",
+      "kind": "checkpoint",
+      "text": "Muffins rise above the initial batter level. Tops become rounded and lightly golden. A pleasant baked vanilla aroma develops. Tops appear set rather than visibly wet.",
+      "techniques": [
+        "Portion and bake",
+        "Mise en place and measurement accuracy"
+      ],
+      "locator": "Portion and bake"
+    },
+    {
+      "id": "vanilla-muffins-6-method",
+      "source_id": "baking-fundamentals-notes",
+      "kind": "instruction",
+      "text": "Approximately 35–45 minutes. Carefully insert a toothpick into the centre of a muffin. If wet batter remains, bake for another two or three minutes and check again. When the toothpick comes out clean or with a few moist crumbs, use oven gloves to remove the tray. Allow the muffins to cool in the tray for approximately five minutes. Transfer them to a cooling rack or suitable plate.",
+      "techniques": [
+        "Check doneness and cool",
+        "Mise en place and measurement accuracy"
+      ],
+      "locator": "Check doneness and cool"
+    },
+    {
+      "id": "vanilla-muffins-6-tips",
+      "source_id": "baking-fundamentals-notes",
+      "kind": "explanation",
+      "text": "A clean toothpick or a few moist crumbs is preferable to prolonged baking. Overbaking can produce a dry crumb. Muffins continue settling as they cool. Avoid tasting raw or visibly undercooked batter.",
+      "techniques": [
+        "Check doneness and cool",
+        "Mise en place and measurement accuracy"
+      ],
+      "locator": "Check doneness and cool"
+    },
+    {
+      "id": "vanilla-muffins-6-cue",
+      "source_id": "baking-fundamentals-notes",
+      "kind": "checkpoint",
+      "text": "Toothpick emerges clean or with a few moist crumbs. No visible raw batter. Tops spring back lightly when touched carefully. Muffins hold their shape. The cooled interior has a soft crumb.",
+      "techniques": [
+        "Check doneness and cool",
+        "Mise en place and measurement accuracy"
+      ],
+      "locator": "Check doneness and cool"
+    },
+    {
+      "id": "vanilla-muffins-help-0",
+      "source_id": "baking-fundamentals-notes",
+      "kind": "recommendation",
+      "text": "My batter has small lumps. This is acceptable. Stop mixing when no significant dry flour pockets remain.",
+      "techniques": [
+        "My batter has small lumps."
+      ],
+      "locator": "Troubleshooting"
+    },
+    {
+      "id": "vanilla-muffins-help-1",
+      "source_id": "baking-fundamentals-notes",
+      "kind": "recommendation",
+      "text": "The batter is extremely thick. Verify measurements first. If necessary, add milk a teaspoon at a time.",
+      "techniques": [
+        "The batter is extremely thick."
+      ],
+      "locator": "Troubleshooting"
+    },
+    {
+      "id": "vanilla-muffins-help-2",
+      "source_id": "baking-fundamentals-notes",
+      "kind": "recommendation",
+      "text": "The batter is very runny. Check whether the flour and liquids were measured correctly. Avoid arbitrary large additions of flour.",
+      "techniques": [
+        "The batter is very runny."
+      ],
+      "locator": "Troubleshooting"
+    },
+    {
+      "id": "vanilla-muffins-help-3",
+      "source_id": "baking-fundamentals-notes",
+      "kind": "recommendation",
+      "text": "The muffins aren't rising. Check baking powder freshness, oven temperature and ingredient measurements.",
+      "techniques": [
+        "The muffins aren't rising."
+      ],
+      "locator": "Troubleshooting"
+    },
+    {
+      "id": "vanilla-muffins-help-4",
+      "source_id": "baking-fundamentals-notes",
+      "kind": "recommendation",
+      "text": "The tops are brown but the centre is raw. The oven may be too hot. Reduce temperature slightly and continue checking until fully baked.",
+      "techniques": [
+        "The tops are brown but the centre is raw."
+      ],
+      "locator": "Troubleshooting"
+    },
+    {
+      "id": "vanilla-muffins-help-5",
+      "source_id": "baking-fundamentals-notes",
+      "kind": "recommendation",
+      "text": "The muffins are dense. Overmixing, ineffective baking powder or inaccurate measurements are possible causes.",
+      "techniques": [
+        "The muffins are dense."
+      ],
+      "locator": "Troubleshooting"
+    },
+    {
+      "id": "vanilla-muffins-help-6",
+      "source_id": "baking-fundamentals-notes",
+      "kind": "recommendation",
+      "text": "The muffins are dry. Review baking duration, flour measurement and oven temperature.",
+      "techniques": [
+        "The muffins are dry."
+      ],
+      "locator": "Troubleshooting"
+    },
+    {
+      "id": "vanilla-muffins-help-7",
+      "source_id": "baking-fundamentals-notes",
+      "kind": "recommendation",
+      "text": "Some muffins are larger than others. Portion batter by weight in future attempts.",
+      "techniques": [
+        "Some muffins are larger than others."
+      ],
+      "locator": "Troubleshooting"
+    },
+    {
+      "id": "vanilla-muffins-help-8",
+      "source_id": "baking-fundamentals-notes",
+      "kind": "recommendation",
+      "text": "I don't have a whisk. Use a fork for combining ingredients and a suitable spoon or spatula for folding.",
+      "techniques": [
+        "I don't have a whisk."
+      ],
+      "locator": "Troubleshooting"
+    },
+    {
+      "id": "vanilla-muffins-help-9",
+      "source_id": "baking-fundamentals-notes",
+      "kind": "recommendation",
+      "text": "I want to add chocolate chips. Fold a modest quantity into the batter near the end of mixing.",
+      "techniques": [
+        "I want to add chocolate chips."
+      ],
+      "locator": "Troubleshooting"
+    }
+  ],
+  "activities": [
+    {
+      "id": "vanilla-muffins",
+      "title": "Bake classic vanilla muffins",
+      "description": "Bake six standard muffins in about 35–45 minutes. Learn the fundamentals of baking through a simple vanilla muffin recipe. Explore ingredient measurement, chemical leavening, batter consistency, gentle mixing and doneness assessment.",
+      "materials": [
+        "All-purpose flour / maida: 125 g",
+        "Granulated sugar: 75 g",
+        "Baking powder: 1½ teaspoons",
+        "Salt: ¼ teaspoon",
+        "Egg: 1",
+        "Milk: 100 ml",
+        "Neutral oil: 50 ml",
+        "Vanilla extract: 1 teaspoon"
+      ],
+      "equipment": [
+        "Conventional oven",
+        "Six-cavity muffin tray",
+        "Six paper liners",
+        "Two mixing bowls",
+        "Whisk",
+        "Spatula",
+        "Kitchen weighing scale",
+        "Measuring spoons",
+        "Toothpick",
+        "Oven gloves",
+        "Cooling rack, if available"
+      ],
+      "reflection_question": "Once the muffins have cooled, what do you notice about the texture of the crumb?",
+      "steps": [
+        {
+          "id": "vanilla-muffins-1",
+          "title": "Prepare ingredients and oven",
+          "instruction": "Set the conventional oven to 180°C. Line the muffin tray with six paper liners. Measure all ingredients accurately. Organize dry and wet ingredients separately.",
+          "checkpoint": "All ingredients are ready and measured. Muffin liners are securely positioned. The oven indicates that it has reached the intended temperature.",
+          "knowledge_ids": [
+            "vanilla-muffins-1-method",
+            "vanilla-muffins-1-tips",
+            "vanilla-muffins-1-cue",
+            "vanilla-muffins-recipe"
+          ]
+        },
+        {
+          "id": "vanilla-muffins-2",
+          "title": "Combine dry ingredients",
+          "instruction": "Add flour, baking powder, sugar and salt to a mixing bowl. Whisk them together until evenly distributed. Break up any noticeable dry clumps.",
+          "checkpoint": "Uniform appearance. No obvious clumps of baking powder or flour. Evenly distributed dry ingredients.",
+          "knowledge_ids": [
+            "vanilla-muffins-2-method",
+            "vanilla-muffins-2-tips",
+            "vanilla-muffins-2-cue"
+          ]
+        },
+        {
+          "id": "vanilla-muffins-3",
+          "title": "Combine wet ingredients",
+          "instruction": "Crack the egg into the second bowl. Add milk, oil and vanilla extract. Whisk until evenly combined.",
+          "checkpoint": "No large streaks of unbeaten egg. Relatively uniform liquid mixture. Slight surface bubbles are acceptable.",
+          "knowledge_ids": [
+            "vanilla-muffins-3-method",
+            "vanilla-muffins-3-tips",
+            "vanilla-muffins-3-cue"
+          ]
+        },
+        {
+          "id": "vanilla-muffins-4",
+          "title": "Fold the batter",
+          "instruction": "Pour the wet ingredients into the bowl of dry ingredients. Use a spatula to gently fold the mixtures together. Scrape the bottom and sides of the bowl to incorporate dry pockets. Stop mixing once no significant dry flour pockets remain.",
+          "checkpoint": "Thick, scoopable batter. No significant dry flour pockets. Small lumps are acceptable. The batter does not need to be perfectly smooth.",
+          "knowledge_ids": [
+            "vanilla-muffins-4-method",
+            "vanilla-muffins-4-tips",
+            "vanilla-muffins-4-cue"
+          ]
+        },
+        {
+          "id": "vanilla-muffins-5",
+          "title": "Portion and bake",
+          "instruction": "Divide the batter evenly among the six muffin liners. Fill each liner approximately two-thirds to three-quarters full. Place the tray on the middle rack of the preheated oven. Set an 18-minute timer for the first check. Begin checking around the lower end of the baking-time range.",
+          "checkpoint": "Muffins rise above the initial batter level. Tops become rounded and lightly golden. A pleasant baked vanilla aroma develops. Tops appear set rather than visibly wet.",
+          "knowledge_ids": [
+            "vanilla-muffins-5-method",
+            "vanilla-muffins-5-tips",
+            "vanilla-muffins-5-cue"
+          ],
+          "timer_presets": [
+            {
+              "id": "first-bake-check",
+              "label": "First bake check",
+              "duration_seconds": 1080
+            }
+          ]
+        },
+        {
+          "id": "vanilla-muffins-6",
+          "title": "Check doneness and cool",
+          "instruction": "Carefully insert a toothpick into the centre of a muffin. If wet batter remains, bake for another two or three minutes and check again. When the toothpick comes out clean or with a few moist crumbs, use oven gloves to remove the tray. Allow the muffins to cool in the tray for approximately five minutes. Transfer them to a cooling rack or suitable plate.",
+          "checkpoint": "Toothpick emerges clean or with a few moist crumbs. No visible raw batter. Tops spring back lightly when touched carefully. Muffins hold their shape. The cooled interior has a soft crumb.",
+          "knowledge_ids": [
+            "vanilla-muffins-6-method",
+            "vanilla-muffins-6-tips",
+            "vanilla-muffins-6-cue"
+          ],
+          "timer_presets": [
+            {
+              "id": "recheck-centre",
+              "label": "Recheck centre",
+              "duration_seconds": 120
+            },
+            {
+              "id": "cool-in-tray",
+              "label": "Cool in tray",
+              "duration_seconds": 300
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

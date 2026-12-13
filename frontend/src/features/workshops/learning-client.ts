@@ -10,6 +10,7 @@ export const statusLabel: Record<PracticeStatus, string> = {
 };
 
 export type Practice = {
+  started_at?: string | null;
   id: string;
   workshop_id: string;
   activity_id: string;

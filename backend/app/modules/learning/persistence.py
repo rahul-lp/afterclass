@@ -94,6 +94,7 @@ def practice_model(row: PracticeRow) -> Practice:
         row.id, row.workshop_id, row.activity_id, row.title, row.steps, row.context,
         row.focus, row.prior_journal_id, row.status, row.completed_steps, row.version, row.plan_revision, row.outcome_note,
         equipment_checked=row.equipment_checked,
+        started_at=row.created_at.replace(tzinfo=row.created_at.tzinfo or UTC).isoformat(),
     )
 
 
@@ -289,8 +290,10 @@ class SqlLearningRepository:
     def add_practice(self, practice: Practice) -> Practice:
         values = asdict(practice)
         values.pop("coaching_step_id")
-        self.db.add(PracticeRow(learner_id=self.learner_id, created_at=datetime.now(UTC), **values))
-        return practice
+        values.pop("started_at")
+        row = PracticeRow(learner_id=self.learner_id, created_at=datetime.now(UTC), **values)
+        self.db.add(row)
+        return practice_model(row)
 
     def change_practice(self, practice: Practice, **values) -> Practice:
         changed = self.db.execute(update(PracticeRow).where(

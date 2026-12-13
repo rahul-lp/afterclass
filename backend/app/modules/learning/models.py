@@ -28,6 +28,7 @@ class Practice:
     plan_revision: int = 1
     outcome_note: str = ""
     equipment_checked: list[str] | None = None
+    started_at: str | None = None
     coaching_step_id: str | None = field(init=False, default=None)
 
     def __post_init__(self):

@@ -1,9 +1,8 @@
 "use client";
 
 import { Timer } from "lucide-react";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "../../components/button";
-import type { TimerPreset } from "../workshops/api";
 import { request } from "../workshops/learning-client";
 
 export type TimerSnapshot = {
@@ -14,7 +13,7 @@ export type TimerSnapshot = {
   remaining_ms: number;
   sampled_at_ms: number;
 };
-type TimerAction = "start" | "pause" | "resume" | "stop";
+type TimerAction = "pause" | "resume" | "stop";
 type Sample = { timer: TimerSnapshot; received: number };
 
 export function usePracticeTimer(practiceId: string, enabled: boolean) {
@@ -40,17 +39,16 @@ export function usePracticeTimer(practiceId: string, enabled: boolean) {
     return () => { active = false; };
   }, [enabled, path, receive]);
 
-  async function control(action: TimerAction, preset?: TimerPreset, duration?: number) {
+  async function control(action: TimerAction) {
     if (!sample || busy) return;
     setBusy(true);
     setNotice("");
     try {
-      const { timer, outcome } = await request<{ timer: TimerSnapshot; outcome: string }>(path, "POST", {
+      const { timer } = await request<{ timer: TimerSnapshot }>(path, "POST", {
         action, revision: sample.timer.revision,
-        preset_id: preset?.id ?? null, duration_seconds: duration ?? null, label: null,
+        preset_id: null, duration_seconds: null, label: null,
       });
       receive(timer);
-      if (outcome === "already_active") setNotice("Stop the current timer before starting another.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not update the timer.");
       await reload().catch(() => {});
@@ -62,9 +60,8 @@ export function usePracticeTimer(practiceId: string, enabled: boolean) {
   return { sample, receive, reload, control, busy, notice };
 }
 
-export function PracticeTimer({ model, presets }: {
+export function PracticeTimer({ model }: {
   model: ReturnType<typeof usePracticeTimer>;
-  presets: TimerPreset[];
 }) {
   const { sample, control, busy, notice } = model;
   const [clock, setClock] = useState(0);
@@ -87,11 +84,7 @@ export function PracticeTimer({ model, presets }: {
   const expired = sample?.timer.status === "expired" || running && remaining === 0;
   const display = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
-  function startCustom(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const value = Number(new FormData(event.currentTarget).get("seconds"));
-    void control("start", undefined, value);
-  }
+  if (!active && !expired && !notice) return null;
 
   return <section className="practice-timer" aria-label="Practice timer">
     {active ? <>
@@ -106,21 +99,7 @@ export function PracticeTimer({ model, presets }: {
         </Button>
         <Button type="button" variant="quiet" disabled={busy} onClick={() => void control("stop")}>Stop timer</Button>
       </div>
-    </> : <div className="practice-timer-actions">
-      {expired && <span role="status">Time’s up</span>}
-      {presets.map((preset) => (
-        <Button key={preset.id} type="button" disabled={busy || !sample} onClick={() => void control("start", preset)}>
-          <Timer aria-hidden="true" /> Start {preset.label.toLowerCase()} · {preset.duration_seconds}s
-        </Button>
-      ))}
-      <details className="practice-timer-custom">
-        <summary>Set timer</summary>
-        <form onSubmit={startCustom}>
-          <label>Seconds <input type="number" name="seconds" min={1} max={86400} required /></label>
-          <Button type="submit" disabled={busy || !sample}>Start</Button>
-        </form>
-      </details>
-    </div>}
+    </> : expired && <span role="status">Time’s up</span>}
     {notice && <p role="status" className="practice-timer-notice">{notice}</p>}
   </section>;
 }

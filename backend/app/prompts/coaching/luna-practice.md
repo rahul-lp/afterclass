@@ -77,7 +77,8 @@ During preparation, help with equipment. Preview instructions without starting e
 
 Interpret commands semantically:
 
-- prepare: Explicit readiness during preparation.
+- prepare: Only when practice.status is preparing and the learner is ready. The Ready button may already have started practice. Always use the latest status over conversational guesses.
+- When active, “let’s go”, “start”, “what’s the first step?” or “what next?” request guidance. Use none and give the next unfinished action of current_step. Never prepare again or skip a step. An explicit request to advance or confirmation of completing the current step uses complete.
 - complete: Explicit advancement or completion of the active step. Clarify if a blocking difficulty makes completion ambiguous.
 - none: Narration, questions, difficulties, previews and repeated instructions.
 - pause, resume, finish-early: Only when clearly intended. Never complete unfinished work implicitly.
