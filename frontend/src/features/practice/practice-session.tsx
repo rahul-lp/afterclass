@@ -183,7 +183,7 @@ export function PracticeSession({ details, workshop, voice, starting, onChange, 
                   <Field label="Focus for this attempt"><input name="focus" maxLength={500} defaultValue={practice.focus} /></Field>
                 </form>
               </details>
-              <Button type="submit" form="practice-preparation" disabled={busy}>Ready to practise</Button>
+              <Button variant="primary" type="submit" form="practice-preparation" disabled={busy}>Ready to practise</Button>
             </section>}
             {inProgress && step && <article className="practice-panel step-widget" key={step.id}>
               <div className="step-content">

@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { BookOpen, ChevronRight } from "lucide-react";
+import { BookOpen } from "lucide-react";
 import type { WorkshopSummary } from "./api";
 import { workshopCover } from "./covers";
 
@@ -18,7 +18,7 @@ export function workshopName(workshop: WorkshopSummary) {
 export function WorkshopThumbnail({ id, className = "" }: { id: string; className?: string }) {
   const cover = workshopCover(id);
   return <span className={`workshop-thumbnail ${className}`}>
-    {cover ? <Image src={cover} fill sizes="(min-width: 850px) 160px, 96px" alt="" /> : <BookOpen aria-hidden="true" />}
+    {cover ? <Image src={cover} fill sizes="(min-width: 850px) 220px, 128px" alt="" /> : <BookOpen aria-hidden="true" />}
   </span>;
 }
 
@@ -28,14 +28,13 @@ export function WorkshopList({ workshops }: { workshops: WorkshopCard[] }) {
   return <ul className="workshop-grid">
     {workshops.map((entry) => (
       <li key={entry.id}>
-        <Link href={`/workshops/${entry.id}`} className="workshop-link">
-          <WorkshopThumbnail id={entry.id} />
+        <Link href={`/workshops/${entry.id}`} className="workshop-link" data-workshop={entry.id}>
+          <span className="photo-stack"><WorkshopThumbnail id={entry.id} /></span>
           <span className="workshop-card-body">
-            <strong>{workshopName(entry)}</strong>
             <span>{entry.craft}</span>
+            <strong>{workshopName(entry)}</strong>
             {entry.activityCount != null && <small>{entry.activityCount} practice {entry.activityCount === 1 ? "activity" : "activities"}</small>}
           </span>
-          <ChevronRight className="row-chevron" aria-hidden="true" />
         </Link>
       </li>
     ))}

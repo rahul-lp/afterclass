@@ -99,3 +99,21 @@
 @keyframes step-arrive { from { opacity: .75; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes voice-active { from { transform: scale(.86); } to { transform: scale(1.08); } }
 @keyframes voice-listening { 50% { box-shadow: 0 0 0 3px var(--color-voice-orb); } }
+
+.practice-workspace { background: radial-gradient(ellipse at top right, #e6efdb, transparent 70%), var(--color-screen); }
+.practice-body { grid-template-columns: minmax(0, 1fr); }
+.practice-panel .materials-list { gap: .35rem; }
+.practice-panel .materials-list label { padding-block: .63rem; }
+.practice-panel > .button--primary { justify-self: stretch; }
+.step-progress span { height: .42rem; }
+.practice-footer { background: var(--color-surface); box-shadow: 0 -6px 24px #263b2d08; }
+.step-navigation .button { border-radius: var(--radius-control); }
+.wrap-panel { border-top: 0; background: linear-gradient(150deg, var(--color-surface) 70%, #eff5e9); }
+.wrap-panel .journal-summary > div { background: var(--color-screen); border: 0; border-radius: var(--radius-control); padding: 1rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .app-viewport *, .app-viewport *::before, .app-viewport *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -37,7 +37,7 @@ export function PracticeWrap({ practice, detail, busy, starting, onAction, onSta
           onAction("answer", { answer: String(new FormData(event.currentTarget).get("answer") ?? "") });
         }}>
           <Field label="Write a response"><textarea name="answer" required maxLength={1200} rows={2} /></Field>
-          <Button variant="secondary" disabled={busy}>Add reflection</Button>
+          <Button variant={wrap.responses.length ? "secondary" : "primary"} disabled={busy}>Add reflection</Button>
         </form>
         <div className="flow-actions">
           {!!wrap.responses.length && <Button variant="primary" disabled={busy} onClick={() => onAction("draft")}>Review journal</Button>}
@@ -77,7 +77,7 @@ export function PracticeWrap({ practice, detail, busy, starting, onAction, onSta
         {wrap.resume_stage && <Button disabled={busy} onClick={() => onAction("resume")}>Return to {wrap.resume_stage}</Button>}
         <div className="flow-actions">
           <Button variant="primary" disabled={starting} onClick={onStart}>Practise again</Button>
-          <Link href="/library" className="back-link">Return to Library</Link>
+          <Link href="/" className="back-link">Return to Explore</Link>
         </div>
       </>}
     </section>

@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   title: "AfterClass",
   description: "Revisit your workshops and make what you learned your own.",
 };
-export const viewport: Viewport = { viewportFit: "cover", themeColor: "#f7f7fa" };
+export const viewport: Viewport = { viewportFit: "cover", themeColor: "#f8faf6" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

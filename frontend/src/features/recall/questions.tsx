@@ -20,6 +20,11 @@ export function Questions({ workshop, history, voice, busy, onAsk, onRecall }: {
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [selected, setSelected] = useState<Exchange>();
+  const suggestions = workshop.summary.id === "pour-over"
+    ? ["Why do we bloom the coffee?", "How should I pour the water?"]
+    : workshop.summary.id === "paper-folding"
+      ? ["How do I make a kite base?", "How can I get a sharper crease?"]
+      : [];
   const input = useRef<HTMLInputElement>(null);
 
   function choose(exchange?: Exchange) {
@@ -58,12 +63,25 @@ export function Questions({ workshop, history, voice, busy, onAsk, onRecall }: {
           <p><strong>Following up on</strong> {selected.question}</p>
           <Button type="button" variant="quiet" disabled={busy} onClick={() => choose()}>Start a new question</Button>
         </aside>}
-        <input ref={input} id="workshop-question" name="question" required maxLength={500} value={draft} onChange={(event) => setDraft(event.target.value)}
-          placeholder={selected ? "What else would you like to know?" : "What did the instructor say about…?"} />
+        {voice.unavailable ? <p className="source-label">{voice.unavailable}</p> :
+          <Button type="button" className="voice-start" disabled={busy} onClick={() => setVoiceOpen(true)}>
+            <Mic aria-hidden="true" /> Ask by voice
+          </Button>}
         <div className="flow-actions">
-          <Button type="button" variant="quiet" disabled={busy} onClick={() => setVoiceOpen(true)}><Mic aria-hidden="true" /> Ask by voice</Button>
-          <Button variant="primary" disabled={busy}>{selected ? "Send follow-up" : "Ask question"} <ArrowUp aria-hidden="true" /></Button>
+          <input ref={input} id="workshop-question" name="question" required maxLength={500} value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder={selected ? "Ask a follow-up…" : "Type your question…"} />
+          <Button variant="primary" aria-label={selected ? "Send follow-up" : "Ask question"} disabled={busy}>
+            <ArrowUp aria-hidden="true" />
+          </Button>
         </div>
+        {!selected && suggestions.length > 0 && <details className="question-suggestions">
+          <summary>Try a question</summary>
+          <div className="page-stack">{suggestions.map(question =>
+            <Button type="button" key={question} disabled={busy}
+              onClick={() => { setDraft(question); input.current?.focus(); }}>{question}</Button>
+          )}</div>
+        </details>}
       </form>
       {history.length > 0 && (
         <div className="page-stack">

@@ -92,7 +92,7 @@ export function Learning({ workshop, voice }: { workshop: Workshop; voice: Voice
   return (
     <div className="screen-content workshop-page">
       <header className="workshop-heading">
-        <BackLink href="/library">Library</BackLink>
+        <BackLink href="/">Explore</BackLink>
         <div className="workshop-identity">
           <WorkshopThumbnail id={id} />
           <div className="screen-heading">
@@ -106,7 +106,7 @@ export function Learning({ workshop, voice }: { workshop: Workshop; voice: Voice
         <Link id="questions-tab" href={workshopPath} aria-current={tab === "questions" ? "page" : undefined}
           scroll={false}><MessageCircle aria-hidden="true" /><span>Ask &amp; Recall</span></Link>
         <Link id="practice-tab" href={`${workshopPath}?tab=practice`} aria-current={tab === "practice" ? "page" : undefined}
-          scroll={false}><Compass aria-hidden="true" /><span>Practise &amp; Grow</span></Link>
+          scroll={false}><Compass aria-hidden="true" /><span>Practice</span></Link>
       </nav>
       {status && <p className="screen-notice" role="status">{status}</p>}
       {!overview ? (
@@ -119,7 +119,7 @@ export function Learning({ workshop, voice }: { workshop: Workshop; voice: Voice
         <PracticeList workshop={workshop} practices={overview.practices} busy={busy} onStart={start} />
       )}
       <details className="secondary-panel workshop-resources">
-        <summary>About this workshop <ChevronRight aria-hidden="true" /></summary>
+        <summary>Workshop notes <ChevronRight aria-hidden="true" /></summary>
         <p>{description}</p>
         {workshop.objectives.length > 0 && <ul>{workshop.objectives.map((objective) => <li key={objective}>{objective}</li>)}</ul>}
         <ul className="plain-list recall-list">{workshop.sources.map((source) => (

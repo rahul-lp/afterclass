@@ -20,17 +20,21 @@ async function fetchHistory(url: string): Promise<History | null> {
   return response.json();
 }
 
-export function HomeHistory() {
+export function HomeHistory({ journal = false }: { journal?: boolean } = {}) {
   // Profile selection reloads the document, so cached history stays within one learner session.
   const { data, error, mutate } = useSWR("/api/learning/home", fetchHistory, {
     dedupingInterval: 0,
     revalidateOnMount: true,
   });
   const { data: catalogue } = useWorkshopCatalogue();
-  if (!data) return error ? <div role="status">
+  if (error) return <div role="status">
     <p>Learning history is temporarily unavailable.</p>
     <Button type="button" onClick={() => void mutate()}>Try again</Button>
-  </div> : null;
+  </div>;
+  if (journal && !data?.reflections.length) return <p className="surface" role="status">
+    {data === undefined ? "Loading reflections…" : "Save a reflection after practice to see it here."}
+  </p>;
+  if (!data) return null;
 
   const { continuation, reflections } = data;
   const label = (id: string) => {
@@ -38,12 +42,12 @@ export function HomeHistory() {
     return workshop ? workshopName(workshop) : id;
   };
   return <>
-    {continuation && <section className="home-section">
-      <SectionHeading>Continue learning</SectionHeading>
+    {!journal && continuation && <section className="home-section">
+      <SectionHeading>{["completed", "partial"].includes(continuation.status) ? "Try it again" : "Continue learning"}</SectionHeading>
       <ContinueLearning practice={continuation} workshopName={label(continuation.workshop_id)}
         focus={reflections.find((entry) => entry.id === continuation.id)?.improvement_focus} />
     </section>}
-    {reflections.length > 0 && <section className="home-section">
+    {journal && reflections.length > 0 && <section className="home-section">
       <SectionHeading>Recent reflections</SectionHeading>
       <ul className="plain-list page-stack">
         {reflections.map((entry) => (
